@@ -379,7 +379,9 @@
     const v = $('dEnlace').value.trim();
     const m = v.match(/https?:\/\/\S+/i);
     if (!m) return;
-    const url = m[0];
+    let url = m[0];
+    // Quitamos el rastreo de anuncios (gclid, utm…) para que el enlace quede limpio
+    try { const u = new URL(url); [...u.searchParams.keys()].filter((k) => /^(utm_|gclid|gbraid|wbraid|fbclid|_gl$|_ga|mc_|srsltid|ref_?$|tag$|linkCode|ascsubtag)/i.test(k)).forEach((k) => u.searchParams.delete(k)); url = u.href.replace(/\?$/, ''); } catch (e) {}
     if (url === ultimoEnlace) return;
     // Al compartir desde la app de la tienda suele venir el nombre junto al enlace: lo aprovechamos
     const resto = v.replace(m[0], ' ').replace(/(mira|echa un vistazo a)\s+(este|esta)[^:]*:?/ig, '').replace(/\s+/g, ' ').replace(/^[\s:·\-–|]+|[\s:·\-–|]+$/g, '').trim();
@@ -393,6 +395,7 @@
       previa = r;
       // Rellena solo lo que está vacío o lo que vino de otro enlace (nunca lo que ha escrito la persona)
       const cambiable = (id, k) => { const v = $(id).value.trim(); return !v || v === auto[k]; };
+      if (r.titulo && r.titulo === r.titulo.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{3}/.test(r.titulo)) r.titulo = r.titulo.charAt(0) + r.titulo.slice(1).toLowerCase();
       if (r.titulo && cambiable('dTitulo', 'titulo')) { $('dTitulo').value = r.titulo; auto.titulo = r.titulo; }
       if (cambiable('dPrecio', 'precio')) { $('dPrecio').value = r.precio || ''; auto.precio = r.precio || ''; }
       mostrarPrevia(r);
