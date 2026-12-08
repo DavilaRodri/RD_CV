@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/reyes.css?v=1">
+  <link rel="stylesheet" href="css/reyes.css?v=2">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -40,8 +40,18 @@
         <p class="error" id="pinError" role="alert"></p>
       </div>
       <div id="sinEnlace" hidden>
-        <p>Para entrar necesitas tu enlace personal. Pídeselo a quien te invitó y ábrelo desde el móvil.</p>
+        <p>Para entrar necesitas tu enlace personal. Si alguien de tu familia ya usa las cartas, pídele una invitación.</p>
+        <button class="btn btn--claro btn--ancho" type="button" id="quieroCrear">Crear las cartas de mi familia</button>
       </div>
+      <form id="registro" hidden novalidate>
+        <p id="regTexto"></p>
+        <label class="campo"><span>¿Cómo te llamas?</span><input id="regNombre" maxlength="40" autocomplete="given-name" placeholder="Como te llaman en casa"></label>
+        <label class="campo" id="regFamiliaCampo" hidden><span>Nombre de tu familia</span><input id="regFamilia" maxlength="60" placeholder="Por ejemplo: Familia García"></label>
+        <label class="campo"><span>Elige tu número secreto (4 cifras)</span><input id="regPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" placeholder="Por ejemplo, el año en que naciste"></label>
+        <button class="btn btn--ancho" id="regOk">Entrar</button>
+        <p class="error" id="regError" role="alert"></p>
+        <p id="regYaTengo" class="pie-sobre">¿Ya tienes tu enlace personal? Ábrelo primero y después vuelve a abrir esta invitación.</p>
+      </form>
     </div>
   </main>
 
@@ -49,6 +59,7 @@
   <div id="app" hidden>
     <header class="cabecera">
       <h1 id="titulo">Cartas a los Reyes<small id="cuentaAtras" class="cuenta-atras"></small></h1>
+      <a class="btn btn--claro" id="btnGestionar" href="familia/" hidden>Gestionar</a>
       <button class="ibtn" id="btnPerfil" aria-label="Mi perfil"><svg><use href="#i-persona"/></svg></button>
     </header>
     <nav class="grupos" id="grupos" aria-label="Familias"></nav>
@@ -87,7 +98,7 @@
         <label class="campo"><span>¿Qué te gustaría?</span><textarea id="dTitulo" required maxlength="300" rows="2" placeholder="Por ejemplo: un jersey de lana azul"></textarea></label>
         <label class="campo"><span>Detalles (talla, color, número…)</span><input id="dNota" maxlength="200" placeholder="Talla L, en azul marino"></label>
         <label class="campo"><span>Precio aproximado</span><input id="dPrecio" maxlength="30" placeholder="25 €"></label>
-        <label class="check"><input type="checkbox" id="dIlusion"> Me hace mucha ilusión</label>
+        <label class="check"><input type="checkbox" id="dIlusion"> <span id="dIlusionTxt">Me hace mucha ilusión</span></label>
       </div>
       <div class="dlg__pie">
         <button class="btn btn--claro" type="button" id="dBorrar" hidden><svg><use href="#i-papelera"/></svg>Quitar</button>
@@ -124,20 +135,44 @@
         <p class="subt" style="margin-top:22px">Cambiar mi número secreto</p>
         <label class="campo"><span>Nuevo número (4 cifras)</span><input id="pPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off"></label>
         <button class="btn btn--claro btn--ancho" id="pGuardarPin" type="button">Cambiar número</button>
+        <p class="subt" style="margin-top:22px">Mi enlace para entrar desde otro móvil</p>
+        <button class="btn btn--claro btn--ancho" id="pEnlace" type="button">Copiar mi enlace</button>
+        <p class="subt" style="margin-top:22px">Mis familias</p>
+        <ul class="lista-simple" id="pFamilias"></ul>
+        <button class="btn btn--verde btn--ancho" id="pNuevaFamilia" type="button" style="margin-top:10px"><svg><use href="#i-mas"/></svg>Crear otra familia</button>
         <p class="subt" style="margin-top:22px">Años anteriores</p>
         <div id="pAnios"></div>
-        <div id="pAdmin" hidden style="margin-top:22px">
-          <a class="btn btn--verde btn--ancho" href="familia/">Gestionar la familia</a>
-        </div>
       </div>
       <div class="dlg__pie"><button class="btn btn--plano" type="button" id="pSalir">Salir de este móvil</button></div>
     </div>
   </dialog>
 
+  <dialog id="dlgGuarda">
+    <div class="dlg">
+      <div class="dlg__cab"><h2>Guarda tu enlace</h2><button class="ibtn" type="button" data-cerrar aria-label="Cerrar"><svg><use href="#i-x"/></svg></button></div>
+      <div class="dlg__cuerpo">
+        <p>Este móvil ya se acuerda de ti. Para entrar desde otro, necesitarás tu enlace y tu número. Mándatelo por WhatsApp o guárdalo en notas.</p>
+        <p class="enlace-caja" id="gEnlace"></p>
+      </div>
+      <div class="dlg__pie"><button class="btn btn--verde" type="button" id="gCopiar">Copiar mi enlace</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="dlgFamilia">
+    <form class="dlg" id="formFamilia" method="dialog">
+      <div class="dlg__cab"><h2>Una familia nueva</h2><button class="ibtn" type="button" data-cerrar aria-label="Cerrar"><svg><use href="#i-x"/></svg></button></div>
+      <div class="dlg__cuerpo">
+        <p>Cada familia tiene su propia pared. Solo la ven las personas que invites.</p>
+        <label class="campo"><span>Nombre</span><input id="fNombre" maxlength="60" required placeholder="Por ejemplo: Los primos"></label>
+      </div>
+      <div class="dlg__pie"><button class="btn" type="submit">Crear familia</button></div>
+    </form>
+  </dialog>
+
   <p class="toast" id="toast" role="status"></p>
 
   <script src="js/pegatinas.js?v=1"></script>
-  <script src="js/api.js?v=1"></script>
-  <script src="js/app.js?v=1"></script>
+  <script src="js/api.js?v=2"></script>
+  <script src="js/app.js?v=2"></script>
 </body>
 </html>

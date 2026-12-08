@@ -59,5 +59,6 @@ window.ReyesAPI = (function () {
   // Año de los próximos Reyes: hasta el 6 de enero inclusive cuenta el año en curso.
   const anioReyes = (d = new Date()) => (d.getMonth() === 0 && d.getDate() <= 6) ? d.getFullYear() : d.getFullYear() + 1;
   const enlaceDe = (slug, tok) => location.origin + location.pathname.replace(/(familia|superadmin)\/?(index\.html)?$/, '').replace(/index\.html$/, '') + '#e=' + slug + '.' + tok;
-  return { crear, esc, anioReyes, enlaceDe, API, KEY };
+  const invitacionDe = (tok) => enlaceDe('', '').replace(/#e=\.$/, '') + '#i=' + tok;
+  return { crear, esc, anioReyes, enlaceDe, invitacionDe, API, KEY };
 })();
