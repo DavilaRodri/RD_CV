@@ -342,9 +342,10 @@
   }
 
   // ---------- deseo ----------
-  let editando = null, previa = null, auto = {};
+  let editando = null, previa = null, auto = {}, fotoPropia = null;
   function abrirDeseo(d) {
-    editando = d || null; previa = null; ultimoEnlace = d?.enlace || '';
+    editando = d || null; previa = null; fotoPropia = null; ultimoEnlace = d?.enlace || '';
+    $('dFotoTxt').textContent = d?.imagen ? 'Cambiar la foto' : 'Poner una foto';
     // Lo que había al abrir: si cambia el enlace, se puede sustituir por lo de la tienda nueva
     auto = d ? { titulo: d.titulo || '', precio: d.precio || '' } : {};
     $('dlgDeseoTitulo').textContent = d ? 'Cambiar deseo' : 'Un deseo nuevo';
@@ -388,6 +389,7 @@
     try {
       const r = await A.fn('reyes-enlace', { enlace: url });
       if ($('dEnlace').value.trim() !== url) return;
+      if (!r.imagen && fotoPropia) r.imagen = fotoPropia;
       previa = r;
       // Rellena solo lo que está vacío o lo que vino de otro enlace (nunca lo que ha escrito la persona)
       const cambiable = (id, k) => { const v = $(id).value.trim(); return !v || v === auto[k]; };
@@ -399,13 +401,35 @@
   $('dEnlace').addEventListener('input', () => { clearTimeout(leerTienda.t); leerTienda.t = setTimeout(leerTienda, 500); });
   $('dEnlace').addEventListener('change', leerTienda);
   $('dPegar').onclick = async () => { try { $('dEnlace').value = (await navigator.clipboard.readText()).trim(); leerTienda(); } catch (e) { $('dEnlace').focus(); toast('Mantén el dedo en la casilla y pulsa «Pegar».'); } };
+  // Foto propia: se reduce en el móvil y se sube a la carpeta de la persona
+  $('dFotoBtn').onclick = () => $('dFoto').click();
+  $('dFoto').addEventListener('change', async () => {
+    const f = $('dFoto').files[0]; $('dFoto').value = '';
+    if (!f) return;
+    const txt = $('dFotoTxt').textContent; $('dFotoTxt').textContent = 'Subiendo…'; $('dFotoBtn').disabled = true;
+    try {
+      const bmp = await createImageBitmap(f);
+      const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+      const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+      cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+      const blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.85));
+      const ruta = yo.id + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.jpg';
+      const r = await fetch(ReyesAPI.API + '/storage/v1/object/fotos/' + ruta, { method: 'POST', headers: { apikey: ReyesAPI.KEY, Authorization: 'Bearer ' + await A.token(), 'Content-Type': 'image/jpeg' }, body: blob });
+      if (!r.ok) throw new Error('subida ' + r.status);
+      fotoPropia = ReyesAPI.API + '/storage/v1/object/public/fotos/' + ruta;
+      previa = { ...(previa || {}), imagen: fotoPropia, bloqueada: false };
+      mostrarPrevia(previa); $('dPreviaTxt').textContent = 'Tu foto' + (previa.tienda ? ' · de ' + previa.tienda : '') + '.';
+      $('dFotoTxt').textContent = 'Cambiar la foto';
+    } catch (e) { $('dFotoTxt').textContent = txt; toast('No se ha podido subir la foto. Prueba con otra.'); }
+    $('dFotoBtn').disabled = false;
+  });
   $('formDeseo').addEventListener('submit', async (e) => {
     e.preventDefault();
     const titulo = $('dTitulo').value.trim(); if (!titulo) { $('dTitulo').focus(); return; }
     const enl = ($('dEnlace').value.trim().match(/https?:\/\/\S+/i) || [])[0] || null;
     const fila = {
       titulo, enlace: enl, nota: $('dNota').value.trim() || null, precio: $('dPrecio').value.trim() || null, muchas_ganas: $('dIlusion').checked,
-      imagen: enl && previa && previa.imagen && /^https:/.test(previa.imagen) ? previa.imagen : (enl ? null : null),
+      imagen: previa && previa.imagen && /^https:/.test(previa.imagen) && (enl || previa.imagen === fotoPropia || editando) ? previa.imagen : null,
       tienda: enl && previa ? previa.tienda || null : null,
     };
     $('dGuardar').disabled = true;
