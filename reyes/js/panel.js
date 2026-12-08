@@ -9,19 +9,19 @@ window.ReyesPanel = function (A, raiz, opciones) {
 
   async function cargar() {
     raiz.innerHTML = '<p><span class="cargando"></span> Cargando…</p>';
-    if (!superadmin) { const [p] = await A.sel('reyes_personas', 'select=id,nombre&user_id=eq.' + A.jwt().sub); yo = p || null; }
+    if (!superadmin) { const [p] = await A.sel('personas', 'select=id,nombre&user_id=eq.' + A.jwt().sub); yo = p || null; }
     [[grupo], miembros] = await Promise.all([
-      A.sel('reyes_grupos', 'select=id,nombre,invitacion,creado&id=eq.' + g),
-      A.sel('reyes_miembros', 'select=persona_id,es_admin,reyes_personas(id,nombre,creado_por,es_nino,user_id)&grupo_id=eq.' + g),
+      A.sel('grupos', 'select=id,nombre,invitacion,creado&id=eq.' + g),
+      A.sel('miembros', 'select=persona_id,es_admin,personas(id,nombre,creado_por,es_nino,user_id)&grupo_id=eq.' + g),
     ]);
     if (!grupo) { raiz.innerHTML = '<section class="pn-bloque"><p>No tienes acceso a esta familia.</p></section>'; return; }
-    personas = miembros.map((m) => ({ ...m.reyes_personas, es_admin: m.es_admin })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    personas = miembros.map((m) => ({ ...m.personas, es_admin: m.es_admin })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     const ids = personas.map((p) => p.id);
-    tutores = ids.length ? await A.sel('reyes_tutores', 'select=persona_id,tutor_id&persona_id=in.(' + ids.join(',') + ')') : [];
+    tutores = ids.length ? await A.sel('tutores', 'select=persona_id,tutor_id&persona_id=in.(' + ids.join(',') + ')') : [];
     const lista = await A.fn('reyes-admin', { accion: 'enlaces', grupo_id: g });
     accesos = Object.fromEntries(lista.map((x) => [x.id, x]));
     // Personas de mis otras familias que aún no están en esta
-    conocidos = superadmin ? [] : (await A.sel('reyes_personas', 'select=id,nombre&order=nombre')).filter((p) => !ids.includes(p.id));
+    conocidos = superadmin ? [] : (await A.sel('personas', 'select=id,nombre&order=nombre')).filter((p) => !ids.includes(p.id));
     if (opciones.onNombre) opciones.onNombre(grupo.nombre);
     pintar();
   }
@@ -91,7 +91,7 @@ window.ReyesPanel = function (A, raiz, opciones) {
     });
     raiz.querySelectorAll('[data-tutor]').forEach((s) => s.addEventListener('change', async () => {
       if (!s.value) return;
-      try { await A.ins('reyes_tutores', { persona_id: s.dataset.tutor, tutor_id: s.value }); toast('Hecho.'); cargar(); } catch (er) { toast(er.message); }
+      try { await A.ins('tutores', { persona_id: s.dataset.tutor, tutor_id: s.value }); toast('Hecho.'); cargar(); } catch (er) { toast(er.message); }
     }));
     raiz.onclick = async (e) => {
       const b = e.target.closest('button'); if (!b) return;
@@ -107,7 +107,7 @@ window.ReyesPanel = function (A, raiz, opciones) {
         }
         if (b.dataset.renombrarFamilia !== undefined) {
           const n = prompt('Nombre de la familia:', grupo.nombre);
-          if (n && n.trim()) { await A.upd('reyes_grupos', 'id=eq.' + g, { nombre: n.trim() }); cargar(); }
+          if (n && n.trim()) { await A.upd('grupos', 'id=eq.' + g, { nombre: n.trim() }); cargar(); }
         }
         if (b.dataset.enlace) { const p = P(b.dataset.enlace), a = accesos[p.id]; await copiar(mensajeEnlace(p.nombre, a.slug, a.token, a.pin)); toast('Copiado. Pégalo en WhatsApp.'); }
         if (b.dataset.pin) {
@@ -122,26 +122,26 @@ window.ReyesPanel = function (A, raiz, opciones) {
           await copiar(mensajeEnlace(p.nombre, r.slug, r.token, r.pin)); toast('Enlace de ' + p.nombre + ' copiado.'); cargar();
         }
         if (b.dataset.admin) {
-          await A.upd('reyes_miembros', `grupo_id=eq.${g}&persona_id=eq.${b.dataset.admin}`, { es_admin: b.dataset.v !== 'true' }); toast('Hecho.'); cargar();
+          await A.upd('miembros', `grupo_id=eq.${g}&persona_id=eq.${b.dataset.admin}`, { es_admin: b.dataset.v !== 'true' }); toast('Hecho.'); cargar();
         }
         if (b.dataset.renombrar) {
           const p = P(b.dataset.renombrar); const n = prompt('Nombre:', p.nombre);
-          if (n && n.trim()) { await A.upd('reyes_personas', 'id=eq.' + p.id, { nombre: n.trim() }); cargar(); }
+          if (n && n.trim()) { await A.upd('personas', 'id=eq.' + p.id, { nombre: n.trim() }); cargar(); }
         }
         if (b.dataset.sacar) {
           const p = P(b.dataset.sacar);
           if (!confirm(`¿Sacar a ${p.nombre} de «${grupo.nombre}»? Se borra su carta de esta familia.`)) return;
-          await A.del('reyes_miembros', `grupo_id=eq.${g}&persona_id=eq.${p.id}`);
-          await A.del('reyes_cartas', `grupo_id=eq.${g}&persona_id=eq.${p.id}`).catch(() => {});
+          await A.del('miembros', `grupo_id=eq.${g}&persona_id=eq.${p.id}`);
+          await A.del('cartas', `grupo_id=eq.${g}&persona_id=eq.${p.id}`).catch(() => {});
           toast(p.nombre + ' ya no está en esta familia.'); cargar();
         }
         if (b.dataset.anadir) {
-          await A.rest('reyes_miembros', { method: 'POST', body: JSON.stringify({ grupo_id: g, persona_id: b.dataset.anadir }) }); toast('Añadido.'); cargar();
+          await A.rest('miembros', { method: 'POST', body: JSON.stringify({ grupo_id: g, persona_id: b.dataset.anadir }) }); toast('Añadido.'); cargar();
         }
         if (b.dataset.borrarFamilia !== undefined) {
           const n = prompt(`Para borrar escribe el nombre exacto: ${grupo.nombre}`);
           if (n !== grupo.nombre) return;
-          await A.del('reyes_grupos', 'id=eq.' + g); toast('Familia borrada.');
+          await A.del('grupos', 'id=eq.' + g); toast('Familia borrada.');
           if (opciones.onBorrada) opciones.onBorrada();
         }
       } catch (er) { toast(er.message); }

@@ -1,6 +1,6 @@
 // Acceso a Supabase (REST) compartido por la app, el panel de familia y el superadmin.
 window.ReyesAPI = (function () {
-  const API = 'https://acpcbnidfunrivrdkwlf.supabase.co', KEY = 'sb_publishable_XLnys24am80Ih8pZnnCrRw_IVWl0dsm';
+  const API = 'https://jhcjicqmwanzxkrbuguv.supabase.co', KEY = 'sb_publishable_uXXQRRFTJ0XIU4-Zp9ODBA_UXlhszKB';
   const DOMINIO = '@reyes.rodrigodavila.com';
   function crear(clave) {
     let sesion = null;

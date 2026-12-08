@@ -166,18 +166,18 @@
     if (!A.sesion) return mostrarEntrada();
     try {
       const uid = A.jwt().sub;
-      const ps = await A.sel('reyes_personas', 'select=id,nombre&user_id=eq.' + uid);
+      const ps = await A.sel('personas', 'select=id,nombre&user_id=eq.' + uid);
       if (!ps.length) throw Object.assign(new Error('sin persona'), { status: 401 });
       yo = ps[0];
       await unirmeSiHayInvitacion();
       const [ms, ts] = await Promise.all([
-        A.sel('reyes_miembros', 'select=grupo_id,es_admin,reyes_grupos(id,nombre,creado,invitacion)&persona_id=eq.' + yo.id),
-        A.sel('reyes_tutores', 'select=persona_id&tutor_id=eq.' + yo.id),
+        A.sel('miembros', 'select=grupo_id,es_admin,grupos(id,nombre,creado,invitacion)&persona_id=eq.' + yo.id),
+        A.sel('tutores', 'select=persona_id&tutor_id=eq.' + yo.id),
       ]);
-      grupos = ms.map((m) => m.reyes_grupos).filter(Boolean).sort((a, b) => a.creado.localeCompare(b.creado));
+      grupos = ms.map((m) => m.grupos).filter(Boolean).sort((a, b) => a.creado.localeCompare(b.creado));
       adminDe = new Set(ms.filter((m) => m.es_admin).map((m) => m.grupo_id));
       tutelados = new Set(ts.map((t) => t.persona_id));
-      const todosMs = grupos.length ? await A.sel('reyes_miembros', 'select=grupo_id,persona_id&grupo_id=in.(' + grupos.map((g) => g.id).join(',') + ')') : [];
+      const todosMs = grupos.length ? await A.sel('miembros', 'select=grupo_id,persona_id&grupo_id=in.(' + grupos.map((g) => g.id).join(',') + ')') : [];
       miembrosDe = {}; todosMs.forEach((m) => { (miembrosDe[m.grupo_id] = miembrosDe[m.grupo_id] || []).push(m.persona_id); });
       const guardado = localStorage.getItem('reyes-grupo');
       const recien = sessionStorage.getItem('reyes-recien-unido');
@@ -196,16 +196,16 @@
   }
   async function cargarGrupo() {
     if (!grupoId) { miembros = []; cartas = []; deseos = []; regalados = []; compartidos = []; return; }
-    const ms = await A.sel('reyes_miembros', 'select=persona_id,reyes_personas(id,nombre)&grupo_id=eq.' + grupoId);
-    miembros = ms.map((m) => m.reyes_personas).filter(Boolean).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    const ms = await A.sel('miembros', 'select=persona_id,personas(id,nombre)&grupo_id=eq.' + grupoId);
+    miembros = ms.map((m) => m.personas).filter(Boolean).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     const pids = miembros.map((m) => m.id);
-    cartas = pids.length ? await A.sel('reyes_cartas', 'select=*&grupo_id=is.null&anio=eq.' + ANIO + '&persona_id=in.(' + pids.join(',') + ')') : [];
+    cartas = pids.length ? await A.sel('cartas', 'select=*&grupo_id=is.null&anio=eq.' + ANIO + '&persona_id=in.(' + pids.join(',') + ')') : [];
     const ids = cartas.map((c) => c.id);
-    deseos = ids.length ? await A.sel('reyes_deseos', 'select=*&carta_id=in.(' + ids.join(',') + ')') : [];
+    deseos = ids.length ? await A.sel('deseos', 'select=*&carta_id=in.(' + ids.join(',') + ')') : [];
     const dids = deseos.map((d) => d.id);
     [compartidos, regalados] = dids.length ? await Promise.all([
-      A.sel('reyes_deseo_familias', 'select=deseo_id,grupo_id&deseo_id=in.(' + dids.join(',') + ')'),
-      A.rpc('reyes_regalos_en', { g: grupoId, deseos: dids }),
+      A.sel('deseo_familias', 'select=deseo_id,grupo_id&deseo_id=in.(' + dids.join(',') + ')'),
+      A.rpc('regalos_en', { g: grupoId, deseos: dids }),
     ]) : [[], []];
   }
 
@@ -312,13 +312,13 @@
     if (b.dataset.quitar !== undefined) { borrador.pegatinas.splice(+b.dataset.quitar, 1); return pintarCarta(); }
     if (b.dataset.regalo) {
       b.disabled = true;
-      try { await A.ins('reyes_regalados', { deseo_id: b.dataset.regalo, persona_id: yo.id }); regalados.push({ deseo_id: b.dataset.regalo, persona_id: yo.id }); toast('Apuntado. ' + nombreDe(abierta) + ' no lo verá.'); }
+      try { await A.ins('regalados', { deseo_id: b.dataset.regalo, persona_id: yo.id }); regalados.push({ deseo_id: b.dataset.regalo, persona_id: yo.id }); toast('Apuntado. ' + nombreDe(abierta) + ' no lo verá.'); }
       catch (er) { toast(er.status === 409 ? 'Alguien se te ha adelantado.' : 'No se ha podido guardar.'); await cargarGrupo(); }
       return pintarCarta();
     }
     if (b.dataset.deshacer) {
       b.disabled = true;
-      try { await A.del('reyes_regalados', 'deseo_id=eq.' + b.dataset.deshacer + '&persona_id=eq.' + yo.id); regalados = regalados.filter((r) => r.deseo_id !== b.dataset.deshacer); toast('Quitado. Vuelve a estar libre.'); }
+      try { await A.del('regalados', 'deseo_id=eq.' + b.dataset.deshacer + '&persona_id=eq.' + yo.id); regalados = regalados.filter((r) => r.deseo_id !== b.dataset.deshacer); toast('Quitado. Vuelve a estar libre.'); }
       catch (er) { toast('No se ha podido quitar.'); }
       return pintarCarta();
     }
@@ -329,14 +329,14 @@
     [ds[i - 1], ds[i]] = [ds[i], ds[i - 1]];
     ds.forEach((d, k) => { d.orden = k; });
     pintarCarta();
-    try { await Promise.all(ds.map((d, k) => A.upd('reyes_deseos', 'id=eq.' + d.id, { orden: k }))); } catch (e) { toast('No se ha podido guardar el orden.'); }
+    try { await Promise.all(ds.map((d, k) => A.upd('deseos', 'id=eq.' + d.id, { orden: k }))); } catch (e) { toast('No se ha podido guardar el orden.'); }
   }
 
   async function asegurarCarta() {
     const pid = abierta || yo.id;
     let c = cartaDe(pid);
     if (c) return c;
-    c = await A.ins('reyes_cartas', { grupo_id: null, persona_id: pid, anio: ANIO, papel: papelPorDefecto(pid), pegatinas: pegatinasPorDefecto(pid), saludo: 'Queridos Reyes Magos:', firma: nombreDe(pid) || yo.nombre });
+    c = await A.ins('cartas', { grupo_id: null, persona_id: pid, anio: ANIO, papel: papelPorDefecto(pid), pegatinas: pegatinasPorDefecto(pid), saludo: 'Queridos Reyes Magos:', firma: nombreDe(pid) || yo.nombre });
     cartas.push(c);
     return c;
   }
@@ -404,23 +404,23 @@
       if (posibles.length > 1 && !quiero.length) { toast('Marca al menos una familia.'); $('dGuardar').disabled = false; return; }
       const objetivo = posibles.length > 1 ? quiero : posibles;
       let did;
-      if (editando) { Object.assign(editando, await A.upd('reyes_deseos', 'id=eq.' + editando.id, fila)); did = editando.id; }
+      if (editando) { Object.assign(editando, await A.upd('deseos', 'id=eq.' + editando.id, fila)); did = editando.id; }
       else {
         const c = await asegurarCarta();
         fila.carta_id = c.id; fila.orden = todosDe(c).length;
-        const nuevo = await A.ins('reyes_deseos', fila); deseos.push(nuevo); did = nuevo.id;
+        const nuevo = await A.ins('deseos', fila); deseos.push(nuevo); did = nuevo.id;
       }
       const antes = familiasDe(did);
       const poner = objetivo.filter((g) => !antes.includes(g)), quitar = antes.filter((g) => !objetivo.includes(g));
-      if (poner.length) { await A.rest('reyes_deseo_familias', { method: 'POST', body: JSON.stringify(poner.map((g) => ({ deseo_id: did, grupo_id: g }))) }); poner.forEach((g) => compartidos.push({ deseo_id: did, grupo_id: g })); }
-      if (quitar.length) { await A.del('reyes_deseo_familias', `deseo_id=eq.${did}&grupo_id=in.(${quitar.join(',')})`); compartidos = compartidos.filter((x) => !(x.deseo_id === did && quitar.includes(x.grupo_id))); }
+      if (poner.length) { await A.rest('deseo_familias', { method: 'POST', body: JSON.stringify(poner.map((g) => ({ deseo_id: did, grupo_id: g }))) }); poner.forEach((g) => compartidos.push({ deseo_id: did, grupo_id: g })); }
+      if (quitar.length) { await A.del('deseo_familias', `deseo_id=eq.${did}&grupo_id=in.(${quitar.join(',')})`); compartidos = compartidos.filter((x) => !(x.deseo_id === did && quitar.includes(x.grupo_id))); }
       $('dlgDeseo').close(); pintarCarta(); toast(editando ? 'Cambiado.' : '¡Apuntado en tu carta!');
     } catch (er) { toast('No se ha podido guardar. Prueba otra vez.'); }
     finally { $('dGuardar').disabled = false; ultimoEnlace = ''; }
   });
   $('dBorrar').onclick = async () => {
     if (!editando || !confirm('¿Quitar «' + editando.titulo + '» de tu carta?')) return;
-    try { await A.del('reyes_deseos', 'id=eq.' + editando.id); deseos = deseos.filter((d) => d.id !== editando.id); $('dlgDeseo').close(); pintarCarta(); toast('Quitado de tu carta.'); }
+    try { await A.del('deseos', 'id=eq.' + editando.id); deseos = deseos.filter((d) => d.id !== editando.id); $('dlgDeseo').close(); pintarCarta(); toast('Quitado de tu carta.'); }
     catch (er) { toast('No se ha podido quitar.'); }
   };
   $('btnAnadir').onclick = () => abrirDeseo(null);
@@ -457,7 +457,7 @@
     try {
       const c = await asegurarCarta();
       const fila = { papel: b.papel, pegatinas: b.pegatinas, saludo: b.saludo.trim() || 'Queridos Reyes Magos:', firma: b.firma.trim() || nombreDe(abierta), mensaje: b.mensaje.trim() || null, actualizado: new Date().toISOString() };
-      Object.assign(c, await A.upd('reyes_cartas', 'id=eq.' + c.id, fila));
+      Object.assign(c, await A.upd('cartas', 'id=eq.' + c.id, fila));
       if (!silencioso) toast('¡Qué bonita ha quedado!');
     } catch (e) { toast('No se ha podido guardar la decoración.'); }
     borrador = null;
@@ -488,7 +488,7 @@
     $('pAnios').innerHTML = '<span class="cargando"></span>';
     $('dlgPerfil').showModal();
     try {
-      const prev = await A.sel('reyes_cartas', `select=id,anio,grupo_id&persona_id=eq.${yo.id}&anio=lt.${ANIO}&order=anio.desc`);
+      const prev = await A.sel('cartas', `select=id,anio,grupo_id&persona_id=eq.${yo.id}&anio=lt.${ANIO}&order=anio.desc`);
       const mias = cartaDe(yo.id);
       const ant = prev.find((c) => c.grupo_id === null);
       let h = prev.length ? `<p style="margin:0 0 10px">Tienes cartas de ${[...new Set(prev.map((c) => c.anio))].join(', ')}.</p>` : '<p style="margin:0;color:var(--suave)">Este es tu primer año. El año que viene podrás traer aquí tus deseos de este.</p>';
@@ -496,14 +496,14 @@
       $('pAnios').innerHTML = h;
       if (ant) $('pCopiar').onclick = async () => {
         try {
-          const viejos = await A.sel('reyes_deseos', 'select=titulo,enlace,imagen,tienda,precio,nota,muchas_ganas,orden&carta_id=eq.' + ant.id);
+          const viejos = await A.sel('deseos', 'select=titulo,enlace,imagen,tienda,precio,nota,muchas_ganas,orden&carta_id=eq.' + ant.id);
           abierta = yo.id; const c = await asegurarCarta(); const ya = todosDe(c).length;
           const titulos = new Set(todosDe(c).map((d) => d.titulo));
           const nuevos = viejos.filter((v) => !titulos.has(v.titulo)).map((v, k) => ({ ...v, carta_id: c.id, orden: ya + k }));
           if (nuevos.length) {
-            const r = await A.rest('reyes_deseos', { method: 'POST', body: JSON.stringify(nuevos), headers: { Prefer: 'return=representation' } }); deseos.push(...r);
+            const r = await A.rest('deseos', { method: 'POST', body: JSON.stringify(nuevos), headers: { Prefer: 'return=representation' } }); deseos.push(...r);
             const filas = r.flatMap((d) => grupos.map((g) => ({ deseo_id: d.id, grupo_id: g.id })));
-            if (filas.length) { await A.rest('reyes_deseo_familias', { method: 'POST', body: JSON.stringify(filas) }); compartidos.push(...filas); }
+            if (filas.length) { await A.rest('deseo_familias', { method: 'POST', body: JSON.stringify(filas) }); compartidos.push(...filas); }
           }
           $('dlgPerfil').close(); toast(nuevos.length ? `Traídos ${nuevos.length} deseos. Quita los que ya no quieras.` : 'Ya los tenías todos.');
           abrirCarta(yo.id, true);
@@ -514,7 +514,7 @@
   };
   $('pGuardarNombre').onclick = async () => {
     const n = $('pNombre').value.trim(); if (!n) return;
-    try { await A.upd('reyes_personas', 'id=eq.' + yo.id, { nombre: n }); yo.nombre = n; const m = miembros.find((x) => x.id === yo.id); if (m) m.nombre = n; toast('Nombre guardado.'); pintarPared(); }
+    try { await A.upd('personas', 'id=eq.' + yo.id, { nombre: n }); yo.nombre = n; const m = miembros.find((x) => x.id === yo.id); if (m) m.nombre = n; toast('Nombre guardado.'); pintarPared(); }
     catch (e) { toast('No se ha podido guardar.'); }
   };
   $('pGuardarPin').onclick = async () => {
@@ -530,7 +530,7 @@
     const b = e.target.closest('[data-salir-familia]'); if (!b) return;
     const g = grupos.find((x) => x.id === b.dataset.salirFamilia);
     if (!confirm(`¿Salirte de «${g.nombre}»? Dejarás de ver sus cartas y ellos la tuya.`)) return;
-    try { await A.del('reyes_miembros', `grupo_id=eq.${g.id}&persona_id=eq.${yo.id}`); location.reload(); } catch (er) { toast('No se ha podido.'); }
+    try { await A.del('miembros', `grupo_id=eq.${g.id}&persona_id=eq.${yo.id}`); location.reload(); } catch (er) { toast('No se ha podido.'); }
   };
   $('pEnlace').onclick = async () => {
     try {
