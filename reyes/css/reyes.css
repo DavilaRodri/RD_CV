@@ -331,3 +331,5 @@ dialog[open] { animation: sube .25s ease; }
 .lista-simple li { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
 .lista-simple li .btn { min-height: 44px; font-size: .9rem; }
 .pn-select { min-height: 46px; border-radius: 999px; border: 2px solid #e2d5bf; background: #fff; padding: 0 14px; font-size: .92rem; }
+.deseo .no-aqui { margin: 0 0 4px; font-size: .85rem; font-weight: 700; color: #8a5c10; }
+#dFamilias .check { min-height: 46px; margin-bottom: 0; }

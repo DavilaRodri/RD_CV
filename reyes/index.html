@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/reyes.css?v=2">
+  <link rel="stylesheet" href="css/reyes.css?v=3">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -98,6 +98,7 @@
         <label class="campo"><span>¿Qué te gustaría?</span><textarea id="dTitulo" required maxlength="300" rows="2" placeholder="Por ejemplo: un jersey de lana azul"></textarea></label>
         <label class="campo"><span>Detalles (talla, color, número…)</span><input id="dNota" maxlength="200" placeholder="Talla L, en azul marino"></label>
         <label class="campo"><span>Precio aproximado</span><input id="dPrecio" maxlength="30" placeholder="25 €"></label>
+        <div class="campo" id="dFamiliasCampo"><span class="subt" style="display:block">¿Qué familias lo ven?</span><div id="dFamilias"></div><small>Si lo regalan en una, en las demás saldrá «Ya lo regala alguien» para que nadie lo repita.</small></div>
         <label class="check"><input type="checkbox" id="dIlusion"> <span id="dIlusionTxt">Me hace mucha ilusión</span></label>
       </div>
       <div class="dlg__pie">
@@ -173,6 +174,6 @@
 
   <script src="js/pegatinas.js?v=1"></script>
   <script src="js/api.js?v=2"></script>
-  <script src="js/app.js?v=2"></script>
+  <script src="js/app.js?v=3"></script>
 </body>
 </html>

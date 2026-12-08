@@ -18,7 +18,9 @@
   let miembros = [];       // [{id, nombre}]
   let cartas = [];         // cartas del grupo y año
   let deseos = [];         // deseos de esas cartas
-  let regalados = [];      // regalados (solo de cartas ajenas)
+  let regalados = [];      // regalados (solo de cartas ajenas); persona_id null = alguien de otra familia
+  let compartidos = [];    // [{deseo_id, grupo_id}] en qué familias se ve cada deseo
+  let miembrosDe = {};     // grupo_id -> [persona_id] de mis familias
   let abierta = null;      // persona_id de la carta abierta
   let decorando = false;
   let borrador = null;     // copia de la carta mientras se decora
@@ -30,7 +32,11 @@
   const puedoEscribir = (pid) => pid === yo.id || tutelados.has(pid);
   const nombreDe = (pid) => (miembros.find((m) => m.id === pid) || {}).nombre || '';
   const cartaDe = (pid) => cartas.find((c) => c.persona_id === pid);
-  const deseosDe = (c) => c ? deseos.filter((d) => d.carta_id === c.id).sort((a, b) => a.orden - b.orden || a.creado.localeCompare(b.creado)) : [];
+  const todosDe = (c) => c ? deseos.filter((d) => d.carta_id === c.id).sort((a, b) => a.orden - b.orden || a.creado.localeCompare(b.creado)) : [];
+  const seVeAqui = (did) => compartidos.some((x) => x.deseo_id === did && x.grupo_id === grupoId);
+  const familiasDe = (did) => compartidos.filter((x) => x.deseo_id === did).map((x) => x.grupo_id);
+  // En tu carta (o la de tu niño) ves todo; en la de los demás, solo lo que han compartido con esta familia.
+  const deseosDe = (c) => !c ? [] : puedoEscribir(c.persona_id) ? todosDe(c) : todosDe(c).filter((d) => seVeAqui(d.id));
   const regaloDe = (did) => regalados.find((r) => r.deseo_id === did);
   function papelPorDefecto(pid) {
     // Cada persona del grupo, un papel distinto.
@@ -171,6 +177,8 @@
       grupos = ms.map((m) => m.reyes_grupos).filter(Boolean).sort((a, b) => a.creado.localeCompare(b.creado));
       adminDe = new Set(ms.filter((m) => m.es_admin).map((m) => m.grupo_id));
       tutelados = new Set(ts.map((t) => t.persona_id));
+      const todosMs = grupos.length ? await A.sel('reyes_miembros', 'select=grupo_id,persona_id&grupo_id=in.(' + grupos.map((g) => g.id).join(',') + ')') : [];
+      miembrosDe = {}; todosMs.forEach((m) => { (miembrosDe[m.grupo_id] = miembrosDe[m.grupo_id] || []).push(m.persona_id); });
       const guardado = localStorage.getItem('reyes-grupo');
       const recien = sessionStorage.getItem('reyes-recien-unido');
       grupoId = (grupos.find((g) => g.id === recien) || grupos.find((g) => g.id === guardado) || grupos[0] || {}).id || null;
@@ -187,17 +195,18 @@
     }
   }
   async function cargarGrupo() {
-    if (!grupoId) { miembros = []; cartas = []; deseos = []; regalados = []; return; }
-    const [ms, cs] = await Promise.all([
-      A.sel('reyes_miembros', 'select=persona_id,reyes_personas(id,nombre)&grupo_id=eq.' + grupoId),
-      A.sel('reyes_cartas', 'select=*&grupo_id=eq.' + grupoId + '&anio=eq.' + ANIO),
-    ]);
+    if (!grupoId) { miembros = []; cartas = []; deseos = []; regalados = []; compartidos = []; return; }
+    const ms = await A.sel('reyes_miembros', 'select=persona_id,reyes_personas(id,nombre)&grupo_id=eq.' + grupoId);
     miembros = ms.map((m) => m.reyes_personas).filter(Boolean).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-    cartas = cs;
+    const pids = miembros.map((m) => m.id);
+    cartas = pids.length ? await A.sel('reyes_cartas', 'select=*&grupo_id=is.null&anio=eq.' + ANIO + '&persona_id=in.(' + pids.join(',') + ')') : [];
     const ids = cartas.map((c) => c.id);
     deseos = ids.length ? await A.sel('reyes_deseos', 'select=*&carta_id=in.(' + ids.join(',') + ')') : [];
     const dids = deseos.map((d) => d.id);
-    regalados = dids.length ? await A.sel('reyes_regalados', 'select=*&deseo_id=in.(' + dids.join(',') + ')') : [];
+    [compartidos, regalados] = dids.length ? await Promise.all([
+      A.sel('reyes_deseo_familias', 'select=deseo_id,grupo_id&deseo_id=in.(' + dids.join(',') + ')'),
+      A.rpc('reyes_regalos_en', { g: grupoId, deseos: dids }),
+    ]) : [[], []];
   }
 
   // ---------- pared ----------
@@ -279,10 +288,11 @@
       if (mia) acciones += `<button class="btn btn--claro" data-editar="${d.id}"><svg><use href="#i-lapiz"/></svg>Cambiar</button>` + (i > 0 ? `<button class="btn btn--claro" data-subir="${d.id}" aria-label="Subir en la lista"><svg><use href="#i-subir"/></svg></button>` : '');
       if (!dueno && !r) acciones += `<button class="btn btn--verde" data-regalo="${d.id}"><svg><use href="#i-regalo"/></svg>Lo regalo yo</button>`;
       else if (!dueno && mioR) acciones += `<button class="btn btn--plano" data-deshacer="${d.id}">Ya no lo regalo</button>`;
-      const marca = r ? `<span class="marca">${mioR ? 'Lo regalas tú' : 'Lo regala ' + esc(nombreDe(r.persona_id) || 'alguien')}</span>` : '';
+      const marca = r ? `<span class="marca">${mioR ? 'Lo regalas tú' : r.persona_id ? 'Lo regala ' + esc(nombreDe(r.persona_id) || 'alguien') : 'Ya lo regala alguien'}</span>` : '';
+      const aqui = !mia || seVeAqui(d.id) ? '' : '<p class="no-aqui">Esta familia no lo ve</p>';
       return `<li class="deseo${r ? ' cogido' : ''}${mioR ? ' mio-regalo' : ''}" style="--i:${i}">${marca}${foto}<div>
         ${d.muchas_ganas ? `<span class="ilusion"><svg><use href="#i-corazon"/></svg>Le hace mucha ilusión</span>`.replace('Le hace', dueno ? 'Me hace' : 'Le hace') : ''}
-        <h3>${esc(d.titulo)}</h3>${datos ? `<p class="datos">${datos}</p>` : ''}${d.nota ? `<p class="nota">${esc(d.nota)}</p>` : ''}
+        ${aqui}<h3>${esc(d.titulo)}</h3>${datos ? `<p class="datos">${datos}</p>` : ''}${d.nota ? `<p class="nota">${esc(d.nota)}</p>` : ''}
         ${acciones ? `<div class="acciones">${acciones}</div>` : ''}</div></li>`;
     }).join('');
     const vacio = mia ? '<p class="vacio-carta">' + (dueno ? 'Todavía no has pedido nada.' : 'Todavía no hay nada pedido.') + ' Pulsa «Añadir deseo» para empezar.</p>' : '<p class="vacio-carta">Todavía no ha pedido nada.</p>';
@@ -308,14 +318,14 @@
     }
     if (b.dataset.deshacer) {
       b.disabled = true;
-      try { await A.del('reyes_regalados', 'deseo_id=eq.' + b.dataset.deshacer); regalados = regalados.filter((r) => r.deseo_id !== b.dataset.deshacer); toast('Quitado. Vuelve a estar libre.'); }
+      try { await A.del('reyes_regalados', 'deseo_id=eq.' + b.dataset.deshacer + '&persona_id=eq.' + yo.id); regalados = regalados.filter((r) => r.deseo_id !== b.dataset.deshacer); toast('Quitado. Vuelve a estar libre.'); }
       catch (er) { toast('No se ha podido quitar.'); }
       return pintarCarta();
     }
   });
 
   async function subir(did) {
-    const ds = deseosDe(cartaDe(abierta)); const i = ds.findIndex((d) => d.id === did); if (i < 1) return;
+    const ds = todosDe(cartaDe(abierta)); const i = ds.findIndex((d) => d.id === did); if (i < 1) return;
     [ds[i - 1], ds[i]] = [ds[i], ds[i - 1]];
     ds.forEach((d, k) => { d.orden = k; });
     pintarCarta();
@@ -326,7 +336,7 @@
     const pid = abierta || yo.id;
     let c = cartaDe(pid);
     if (c) return c;
-    c = await A.ins('reyes_cartas', { grupo_id: grupoId, persona_id: pid, anio: ANIO, papel: papelPorDefecto(pid), pegatinas: pegatinasPorDefecto(pid), saludo: 'Queridos Reyes Magos:', firma: nombreDe(pid) || yo.nombre });
+    c = await A.ins('reyes_cartas', { grupo_id: null, persona_id: pid, anio: ANIO, papel: papelPorDefecto(pid), pegatinas: pegatinasPorDefecto(pid), saludo: 'Queridos Reyes Magos:', firma: nombreDe(pid) || yo.nombre });
     cartas.push(c);
     return c;
   }
@@ -340,6 +350,11 @@
     $('dPrecio').value = d?.precio || ''; $('dIlusion').checked = !!d?.muchas_ganas;
     $('dIlusionTxt').textContent = abierta === yo.id ? 'Me hace mucha ilusión' : 'Le hace mucha ilusión';
     $('dBorrar').hidden = !d;
+    // ¿Qué familias lo ven? Las familias en las que están el dueño de la carta y yo.
+    const fams = grupos.filter((g) => (miembrosDe[g.id] || []).includes(abierta));
+    const marcadas = d ? familiasDe(d.id) : fams.map((g) => g.id);
+    $('dFamilias').innerHTML = fams.map((g) => `<label class="check"><input type="checkbox" value="${g.id}" ${marcadas.includes(g.id) ? 'checked' : ''}> ${esc(g.nombre)}</label>`).join('');
+    $('dFamiliasCampo').hidden = fams.length < 2;
     mostrarPrevia(d ? { imagen: d.imagen, tienda: d.tienda } : null);
     if (d) previa = { imagen: d.imagen, tienda: d.tienda };
     $('dPegar').hidden = !(navigator.clipboard && navigator.clipboard.readText);
@@ -384,12 +399,21 @@
     };
     $('dGuardar').disabled = true;
     try {
-      if (editando) { Object.assign(editando, await A.upd('reyes_deseos', 'id=eq.' + editando.id, fila)); }
+      const quiero = [...$('dFamilias').querySelectorAll('input')].filter((x) => x.checked).map((x) => x.value);
+      const posibles = [...$('dFamilias').querySelectorAll('input')].map((x) => x.value);
+      if (posibles.length > 1 && !quiero.length) { toast('Marca al menos una familia.'); $('dGuardar').disabled = false; return; }
+      const objetivo = posibles.length > 1 ? quiero : posibles;
+      let did;
+      if (editando) { Object.assign(editando, await A.upd('reyes_deseos', 'id=eq.' + editando.id, fila)); did = editando.id; }
       else {
         const c = await asegurarCarta();
-        fila.carta_id = c.id; fila.orden = deseosDe(c).length;
-        deseos.push(await A.ins('reyes_deseos', fila));
+        fila.carta_id = c.id; fila.orden = todosDe(c).length;
+        const nuevo = await A.ins('reyes_deseos', fila); deseos.push(nuevo); did = nuevo.id;
       }
+      const antes = familiasDe(did);
+      const poner = objetivo.filter((g) => !antes.includes(g)), quitar = antes.filter((g) => !objetivo.includes(g));
+      if (poner.length) { await A.rest('reyes_deseo_familias', { method: 'POST', body: JSON.stringify(poner.map((g) => ({ deseo_id: did, grupo_id: g }))) }); poner.forEach((g) => compartidos.push({ deseo_id: did, grupo_id: g })); }
+      if (quitar.length) { await A.del('reyes_deseo_familias', `deseo_id=eq.${did}&grupo_id=in.(${quitar.join(',')})`); compartidos = compartidos.filter((x) => !(x.deseo_id === did && quitar.includes(x.grupo_id))); }
       $('dlgDeseo').close(); pintarCarta(); toast(editando ? 'Cambiado.' : '¡Apuntado en tu carta!');
     } catch (er) { toast('No se ha podido guardar. Prueba otra vez.'); }
     finally { $('dGuardar').disabled = false; ultimoEnlace = ''; }
@@ -466,17 +490,21 @@
     try {
       const prev = await A.sel('reyes_cartas', `select=id,anio,grupo_id&persona_id=eq.${yo.id}&anio=lt.${ANIO}&order=anio.desc`);
       const mias = cartaDe(yo.id);
-      const ant = prev.find((c) => c.grupo_id === grupoId);
+      const ant = prev.find((c) => c.grupo_id === null);
       let h = prev.length ? `<p style="margin:0 0 10px">Tienes cartas de ${[...new Set(prev.map((c) => c.anio))].join(', ')}.</p>` : '<p style="margin:0;color:var(--suave)">Este es tu primer año. El año que viene podrás traer aquí tus deseos de este.</p>';
       if (ant) h += `<button class="btn btn--claro btn--ancho" id="pCopiar" type="button">Traer mis deseos de ${ant.anio} a esta carta</button>`;
       $('pAnios').innerHTML = h;
       if (ant) $('pCopiar').onclick = async () => {
         try {
           const viejos = await A.sel('reyes_deseos', 'select=titulo,enlace,imagen,tienda,precio,nota,muchas_ganas,orden&carta_id=eq.' + ant.id);
-          abierta = yo.id; const c = await asegurarCarta(); const ya = deseosDe(c).length;
-          const titulos = new Set(deseosDe(c).map((d) => d.titulo));
+          abierta = yo.id; const c = await asegurarCarta(); const ya = todosDe(c).length;
+          const titulos = new Set(todosDe(c).map((d) => d.titulo));
           const nuevos = viejos.filter((v) => !titulos.has(v.titulo)).map((v, k) => ({ ...v, carta_id: c.id, orden: ya + k }));
-          if (nuevos.length) { const r = await A.rest('reyes_deseos', { method: 'POST', body: JSON.stringify(nuevos), headers: { Prefer: 'return=representation' } }); deseos.push(...r); }
+          if (nuevos.length) {
+            const r = await A.rest('reyes_deseos', { method: 'POST', body: JSON.stringify(nuevos), headers: { Prefer: 'return=representation' } }); deseos.push(...r);
+            const filas = r.flatMap((d) => grupos.map((g) => ({ deseo_id: d.id, grupo_id: g.id })));
+            if (filas.length) { await A.rest('reyes_deseo_familias', { method: 'POST', body: JSON.stringify(filas) }); compartidos.push(...filas); }
+          }
           $('dlgPerfil').close(); toast(nuevos.length ? `Traídos ${nuevos.length} deseos. Quita los que ya no quieras.` : 'Ya los tenías todos.');
           abrirCarta(yo.id, true);
         } catch (e) { toast('No se han podido traer.'); }
