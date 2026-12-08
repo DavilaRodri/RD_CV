@@ -342,9 +342,11 @@
   }
 
   // ---------- deseo ----------
-  let editando = null, previa = null;
+  let editando = null, previa = null, auto = {};
   function abrirDeseo(d) {
-    editando = d || null; previa = null;
+    editando = d || null; previa = null; ultimoEnlace = d?.enlace || '';
+    // Lo que había al abrir: si cambia el enlace, se puede sustituir por lo de la tienda nueva
+    auto = d ? { titulo: d.titulo || '', precio: d.precio || '' } : {};
     $('dlgDeseoTitulo').textContent = d ? 'Cambiar deseo' : 'Un deseo nuevo';
     $('dEnlace').value = d?.enlace || ''; $('dTitulo').value = d?.titulo || ''; $('dNota').value = d?.nota || '';
     $('dPrecio').value = d?.precio || ''; $('dIlusion').checked = !!d?.muchas_ganas;
@@ -384,8 +386,10 @@
       const r = await A.fn('reyes-enlace', { enlace: url });
       if ($('dEnlace').value.trim() !== url) return;
       previa = r;
-      if (r.titulo && !$('dTitulo').value.trim()) $('dTitulo').value = r.titulo;
-      if (r.precio && !$('dPrecio').value.trim()) $('dPrecio').value = r.precio;
+      // Rellena solo lo que está vacío o lo que vino de otro enlace (nunca lo que ha escrito la persona)
+      const cambiable = (id, k) => { const v = $(id).value.trim(); return !v || v === auto[k]; };
+      if (r.titulo && cambiable('dTitulo', 'titulo')) { $('dTitulo').value = r.titulo; auto.titulo = r.titulo; }
+      if (cambiable('dPrecio', 'precio')) { $('dPrecio').value = r.precio || ''; auto.precio = r.precio || ''; }
       mostrarPrevia(r);
     } catch (e) { previa = null; mostrarPrevia(null); }
   }
