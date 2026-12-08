@@ -1,0 +1,428 @@
+(function () {
+  const A = ReyesAPI.crear('reyes-sesion');
+  const esc = ReyesAPI.esc;
+  const $ = (id) => document.getElementById(id);
+  const ANIO = ReyesAPI.anioReyes();
+
+  const PAPELES = [
+    ['cuaderno', 'Cuaderno'], ['pergamino', 'Pergamino'], ['noche', 'Noche de Reyes'], ['aereo', 'Correo aéreo'],
+    ['kraft', 'Papel kraft'], ['acebo', 'Acebo'], ['dorado', 'Dorado'], ['cuadricula', 'Cuadrícula'], ['rojo', 'Rojo'], ['menta', 'Menta'],
+  ];
+  const IDS_PAPEL = PAPELES.map((p) => p[0]);
+
+  let yo = null;           // {id, nombre, es_admin, familia_id}
+  let grupos = [];         // [{id, nombre}]
+  let grupoId = null;
+  let miembros = [];       // [{id, nombre}]
+  let cartas = [];         // cartas del grupo y año
+  let deseos = [];         // deseos de esas cartas
+  let regalados = [];      // regalados (solo de cartas ajenas)
+  let abierta = null;      // persona_id de la carta abierta
+  let decorando = false;
+  let borrador = null;     // copia de la carta mientras se decora
+
+  // ---------- utilidades ----------
+  let tt;
+  function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('ver'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('ver'), 2600); }
+  function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
+  const nombreDe = (pid) => (miembros.find((m) => m.id === pid) || {}).nombre || '';
+  const cartaDe = (pid) => cartas.find((c) => c.persona_id === pid);
+  const deseosDe = (c) => c ? deseos.filter((d) => d.carta_id === c.id).sort((a, b) => a.orden - b.orden || a.creado.localeCompare(b.creado)) : [];
+  const regaloDe = (did) => regalados.find((r) => r.deseo_id === did);
+  function papelPorDefecto(pid) {
+    // Cada persona del grupo, un papel distinto.
+    const orden = miembros.map((m) => m.id).sort();
+    const i = orden.indexOf(pid);
+    return IDS_PAPEL[((i < 0 ? hash(pid) : i) + hash(grupoId || '')) % IDS_PAPEL.length];
+  }
+  function pegatinasPorDefecto(pid) {
+    const h = hash(pid + grupoId), L = PEGATINAS.lista;
+    return [
+      { t: L[h % L.length], x: 0.84, y: 0.04, r: (h % 24) - 12 },
+      { t: L[(h >> 3) % L.length], x: 0.06, y: 0.9, r: ((h >> 5) % 30) - 15 },
+    ].filter((p, i, a) => i === 0 || p.t !== a[0].t);
+  }
+  const papelDe = (pid) => { const c = cartaDe(pid); return (c && IDS_PAPEL.includes(c.papel)) ? c.papel : papelPorDefecto(pid); };
+  const pegatinasDe = (pid) => { const c = cartaDe(pid); return c && Array.isArray(c.pegatinas) && (c.pegatinas.length || c.papel) ? c.pegatinas : pegatinasPorDefecto(pid); };
+  const saludoDe = (pid) => (cartaDe(pid) || {}).saludo || 'Queridos Reyes Magos:';
+  const firmaDe = (pid) => (cartaDe(pid) || {}).firma || nombreDe(pid);
+
+  function diasParaReyes() {
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const r = new Date(ANIO, 0, 6);
+    return Math.round((r - hoy) / 864e5);
+  }
+
+  // ---------- entrada ----------
+  function leerEnlace() {
+    const m = location.hash.match(/e=([a-z0-9]+)\.([a-z0-9]+)/i);
+    if (m) {
+      try { localStorage.setItem('reyes-enlace', JSON.stringify({ slug: m[1], token: m[2] })); } catch (e) {}
+      history.replaceState(null, '', location.pathname);
+    }
+    try { return JSON.parse(localStorage.getItem('reyes-enlace') || 'null'); } catch (e) { return null; }
+  }
+
+  let pin = '';
+  function pintarPin() { [...$('pinCajas').children].forEach((s, i) => { s.textContent = pin[i] ? '•' : ''; s.classList.toggle('lleno', !!pin[i]); }); }
+  function prepararTeclado(enlace) {
+    const t = $('teclado');
+    t.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-n="${n}">${n}</button>`).join('') + '<span></span><button type="button" data-n="0">0</button><button type="button" class="borrar" data-b>Borrar</button>';
+    const pulsar = async (n) => {
+      if (n === 'b') { pin = pin.slice(0, -1); pintarPin(); return; }
+      if (pin.length >= 4) return;
+      pin += n; pintarPin(); $('pinError').textContent = '';
+      if (pin.length === 4) {
+        try { await A.entrarConEnlace(enlace.slug, enlace.token, pin); arrancar(); }
+        catch (e) {
+          $('pinError').textContent = e.status === 400 ? 'Ese número no es. Prueba otra vez.' : (e.status === 429 ? 'Demasiados intentos. Espera un poco.' : 'No hay conexión. Prueba otra vez.');
+          $('sobre').classList.remove('temblor'); void $('sobre').offsetWidth; $('sobre').classList.add('temblor');
+          pin = ''; pintarPin();
+        }
+      }
+    };
+    t.onclick = (e) => { const b = e.target.closest('button'); if (b) pulsar(b.dataset.b !== undefined ? 'b' : b.dataset.n); };
+    document.onkeydown = (e) => { if ($('entrada').hidden) return; if (/^\d$/.test(e.key)) pulsar(e.key); if (e.key === 'Backspace') pulsar('b'); };
+  }
+  function mostrarEntrada() {
+    const enlace = leerEnlace();
+    $('app').hidden = true; $('vistaCarta').hidden = true; $('entrada').hidden = false;
+    $('conEnlace').hidden = !enlace; $('sinEnlace').hidden = !!enlace;
+    if (enlace) { pin = ''; pintarPin(); prepararTeclado(enlace); }
+  }
+
+  // ---------- carga ----------
+  async function arrancar() {
+    leerEnlace();
+    if (!A.sesion) return mostrarEntrada();
+    try {
+      const uid = A.jwt().sub;
+      const ps = await A.sel('reyes_personas', 'select=id,nombre,es_admin,familia_id&user_id=eq.' + uid);
+      if (!ps.length) throw Object.assign(new Error('sin persona'), { status: 401 });
+      yo = ps[0];
+      const ms = await A.sel('reyes_miembros', 'select=grupo_id,reyes_grupos(id,nombre,creado)&persona_id=eq.' + yo.id);
+      grupos = ms.map((m) => m.reyes_grupos).filter(Boolean).sort((a, b) => a.creado.localeCompare(b.creado));
+      const guardado = localStorage.getItem('reyes-grupo');
+      grupoId = (grupos.find((g) => g.id === guardado) || grupos[0] || {}).id || null;
+      $('entrada').hidden = true;
+      pintarGrupos();
+      await cargarGrupo();
+      const m = location.hash.match(/^#c=([0-9a-f-]{36})$/);
+      if (m && miembros.some((x) => x.id === m[1])) abrirCarta(m[1], false); else mostrarPared();
+    } catch (e) {
+      if (e.status === 401 || e.status === 400) { A.guardar(null); return mostrarEntrada(); }
+      document.body.insertAdjacentHTML('afterbegin', '<p style="padding:20px;text-align:center">No se ha podido cargar. Revisa la conexión y vuelve a abrir la página.</p>');
+    }
+  }
+  async function cargarGrupo() {
+    if (!grupoId) { miembros = []; cartas = []; deseos = []; regalados = []; return; }
+    const [ms, cs] = await Promise.all([
+      A.sel('reyes_miembros', 'select=persona_id,reyes_personas(id,nombre)&grupo_id=eq.' + grupoId),
+      A.sel('reyes_cartas', 'select=*&grupo_id=eq.' + grupoId + '&anio=eq.' + ANIO),
+    ]);
+    miembros = ms.map((m) => m.reyes_personas).filter(Boolean).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    cartas = cs;
+    const ids = cartas.map((c) => c.id);
+    deseos = ids.length ? await A.sel('reyes_deseos', 'select=*&carta_id=in.(' + ids.join(',') + ')') : [];
+    const dids = deseos.map((d) => d.id);
+    regalados = dids.length ? await A.sel('reyes_regalados', 'select=*&deseo_id=in.(' + dids.join(',') + ')') : [];
+  }
+
+  // ---------- pared ----------
+  function pintarGrupos() {
+    const n = $('grupos');
+    n.hidden = grupos.length < 2;
+    n.innerHTML = grupos.map((g) => `<button type="button" data-g="${g.id}" aria-pressed="${g.id === grupoId}">${esc(g.nombre)}</button>`).join('');
+    n.onclick = async (e) => {
+      const b = e.target.closest('button'); if (!b || b.dataset.g === grupoId) return;
+      grupoId = b.dataset.g; try { localStorage.setItem('reyes-grupo', grupoId); } catch (er) {}
+      pintarGrupos(); $('pared').innerHTML = '<p style="grid-column:1/-1;text-align:center"><span class="cargando"></span></p>';
+      await cargarGrupo(); pintarPared();
+    };
+  }
+  function mostrarPared() {
+    abierta = null; decorando = false;
+    $('vistaCarta').hidden = true; $('app').hidden = false;
+    pintarPared();
+  }
+  function pintarPared() {
+    const d = diasParaReyes();
+    $('cuentaAtras').textContent = d > 1 ? `Faltan ${d} días para Reyes` : d === 1 ? '¡Mañana vienen los Reyes!' : d === 0 ? '¡Hoy es día de Reyes!' : `Reyes ${ANIO}`;
+    const g = grupos.find((x) => x.id === grupoId);
+    const otros = miembros.filter((m) => m.id !== yo.id).map((m) => m.nombre);
+    $('avisoGrupo').textContent = !g ? 'Todavía no estás en ninguna familia. Pídele a quien te invitó que te añada.' : otros.length ? `Estas cartas solo las veis ${otros.join(', ')} y tú.` : 'De momento solo estás tú en este grupo.';
+    const orden = [yo.id, ...miembros.filter((m) => m.id !== yo.id).map((m) => m.id)].filter((id) => miembros.some((m) => m.id === id));
+    $('pared').innerHTML = orden.map((pid, i) => {
+      const c = cartaDe(pid), ds = deseosDe(c), mia = pid === yo.id;
+      const giro = ((hash(pid) % 7) - 3) * 0.8;
+      const pegas = pegatinasDe(pid).slice(0, 3).map((p) => `<span class="pegatina" style="left:${(p.x * 100).toFixed(1)}%;top:${(p.y * 100).toFixed(1)}%;transform:translate(-50%,-50%) rotate(${p.r || 0}deg) scale(.8)">${PEGATINAS.html(p.t)}</span>`).join('');
+      if (!ds.length) {
+        return `<button class="colgada vacia" style="--giro:${giro}deg;--i:${i}" data-p="${pid}"><span class="cinta"></span>${mia ? '<span class="tuya">Tu carta</span>' : ''}
+          <div class="hoja papel papel--${papelDe(pid)}">${pegas}<p class="quien">${esc(nombreDe(pid))}</p><p class="cuantos">${mia ? 'Toca aquí para escribir tu carta' : 'Todavía no ha escrito su carta'}</p></div></button>`;
+      }
+      const lis = ds.slice(0, 5).map((d) => `<li class="${!mia && regaloDe(d.id) ? 'cogido' : ''}">${esc(d.titulo)}</li>`).join('');
+      return `<button class="colgada" style="--giro:${giro}deg;--i:${i}" data-p="${pid}"><span class="cinta"></span>${mia ? '<span class="tuya">Tu carta</span>' : ''}
+        <div class="hoja papel papel--${papelDe(pid)}">${pegas}<p class="quien">${esc(nombreDe(pid))}</p><p class="cuantos">${ds.length} ${ds.length === 1 ? 'deseo' : 'deseos'}</p><ul>${lis}</ul>${ds.length > 5 ? `<p class="mas">y ${ds.length - 5} más…</p>` : ''}</div></button>`;
+    }).join('');
+    $('pared').onclick = (e) => { const b = e.target.closest('.colgada'); if (b) abrirCarta(b.dataset.p, true); };
+  }
+
+  // ---------- carta abierta ----------
+  function abrirCarta(pid, empujar) {
+    abierta = pid; decorando = false;
+    if (empujar) history.pushState({ c: pid }, '', '#c=' + pid);
+    $('app').hidden = true; $('vistaCarta').hidden = false; window.scrollTo(0, 0);
+    pintarCarta();
+  }
+  window.addEventListener('popstate', () => {
+    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+    if (!yo) return;
+    const m = location.hash.match(/^#c=([0-9a-f-]{36})$/);
+    if (m) abrirCarta(m[1], false); else { if (decorando) terminarDecorar(true); mostrarPared(); }
+  });
+  $('volver').onclick = () => { if (decorando) terminarDecorar(true); if (history.state && history.state.c) history.back(); else { history.replaceState(null, '', location.pathname); mostrarPared(); } };
+
+  function pintarCarta() {
+    const pid = abierta, mia = pid === yo.id;
+    const c = decorando ? borrador : cartaDe(pid);
+    const papel = decorando ? borrador.papel : papelDe(pid);
+    const pegas = decorando ? borrador.pegatinas : pegatinasDe(pid);
+    const saludo = decorando ? borrador.saludo : saludoDe(pid);
+    const firma = decorando ? borrador.firma : firmaDe(pid);
+    const mensaje = (c || {}).mensaje || '';
+    const ds = deseosDe(cartaDe(pid));
+    const el = $('carta');
+    el.className = 'carta papel papel--' + papel + (decorando ? ' decorando' : '');
+    const li = ds.map((d, i) => {
+      const r = !mia && regaloDe(d.id), mioR = r && r.persona_id === yo.id;
+      const foto = d.imagen ? `<img class="foto" src="${esc(d.imagen)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;foto foto--sin&quot;>${PEGATINAS.html('regalo').replace(/"/g, '&quot;')}</div>'">` : `<div class="foto foto--sin">${PEGATINAS.html(['regalo', 'estrella', 'corona', 'campana'][hash(d.id) % 4])}</div>`;
+      const datos = [d.tienda ? `<b>${esc(d.tienda)}</b>` : '', d.precio ? esc(d.precio) : ''].filter(Boolean).join(' · ');
+      let acciones = '';
+      if (d.enlace) acciones += `<a class="btn btn--claro" href="${esc(d.enlace)}" target="_blank" rel="noopener noreferrer"><svg><use href="#i-tienda"/></svg>Verlo en la tienda</a>`;
+      if (mia) acciones += `<button class="btn btn--claro" data-editar="${d.id}"><svg><use href="#i-lapiz"/></svg>Cambiar</button>` + (i > 0 ? `<button class="btn btn--claro" data-subir="${d.id}" aria-label="Subir en la lista"><svg><use href="#i-subir"/></svg></button>` : '');
+      else if (!r) acciones += `<button class="btn btn--verde" data-regalo="${d.id}"><svg><use href="#i-regalo"/></svg>Lo regalo yo</button>`;
+      else if (mioR) acciones += `<button class="btn btn--plano" data-deshacer="${d.id}">Ya no lo regalo</button>`;
+      const marca = r ? `<span class="marca">${mioR ? 'Lo regalas tú' : 'Lo regala ' + esc(nombreDe(r.persona_id) || 'alguien')}</span>` : '';
+      return `<li class="deseo${r ? ' cogido' : ''}${mioR ? ' mio-regalo' : ''}" style="--i:${i}">${marca}${foto}<div>
+        ${d.muchas_ganas ? `<span class="ilusion"><svg><use href="#i-corazon"/></svg>Le hace mucha ilusión</span>`.replace('Le hace', mia ? 'Me hace' : 'Le hace') : ''}
+        <h3>${esc(d.titulo)}</h3>${datos ? `<p class="datos">${datos}</p>` : ''}${d.nota ? `<p class="nota">${esc(d.nota)}</p>` : ''}
+        ${acciones ? `<div class="acciones">${acciones}</div>` : ''}</div></li>`;
+    }).join('');
+    const vacio = mia ? '<p class="vacio-carta">Todavía no has pedido nada. Pulsa «Añadir deseo» para empezar.</p>' : '<p class="vacio-carta">Todavía no ha pedido nada.</p>';
+    el.innerHTML = pegas.map((p, i) => `<span class="pegatina" data-i="${i}" style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%;transform:translate(-50%,-50%) rotate(${p.r || 0}deg)">${PEGATINAS.html(p.t)}${decorando ? `<button class="quitar" data-quitar="${i}" aria-label="Quitar pegatina">×</button>` : ''}</span>`).join('') +
+      `<div class="contenido"><p class="saludo">${esc(saludo)}</p>${mensaje ? `<p class="mensaje">${esc(mensaje)}</p>` : ''}
+      ${ds.length ? `<ul class="deseos">${li}</ul>` : vacio}
+      <p class="firma">${esc(firma)}</p></div>`;
+    $('flotanteMia').hidden = !mia || decorando;
+    $('flotanteDecorando').hidden = !decorando;
+    if (!mia && regalados.length === 0 && ds.length) { /* nada */ }
+  }
+
+  $('carta').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.editar) return abrirDeseo(deseos.find((d) => d.id === b.dataset.editar));
+    if (b.dataset.subir) return subir(b.dataset.subir);
+    if (b.dataset.quitar !== undefined) { borrador.pegatinas.splice(+b.dataset.quitar, 1); return pintarCarta(); }
+    if (b.dataset.regalo) {
+      b.disabled = true;
+      try { await A.ins('reyes_regalados', { deseo_id: b.dataset.regalo, persona_id: yo.id }); regalados.push({ deseo_id: b.dataset.regalo, persona_id: yo.id }); toast('Apuntado. ' + nombreDe(abierta) + ' no lo verá.'); }
+      catch (er) { toast(er.status === 409 ? 'Alguien se te ha adelantado.' : 'No se ha podido guardar.'); await cargarGrupo(); }
+      return pintarCarta();
+    }
+    if (b.dataset.deshacer) {
+      b.disabled = true;
+      try { await A.del('reyes_regalados', 'deseo_id=eq.' + b.dataset.deshacer); regalados = regalados.filter((r) => r.deseo_id !== b.dataset.deshacer); toast('Quitado. Vuelve a estar libre.'); }
+      catch (er) { toast('No se ha podido quitar.'); }
+      return pintarCarta();
+    }
+  });
+
+  async function subir(did) {
+    const ds = deseosDe(cartaDe(yo.id)); const i = ds.findIndex((d) => d.id === did); if (i < 1) return;
+    [ds[i - 1], ds[i]] = [ds[i], ds[i - 1]];
+    ds.forEach((d, k) => { d.orden = k; });
+    pintarCarta();
+    try { await Promise.all(ds.map((d, k) => A.upd('reyes_deseos', 'id=eq.' + d.id, { orden: k }))); } catch (e) { toast('No se ha podido guardar el orden.'); }
+  }
+
+  async function asegurarCarta() {
+    let c = cartaDe(yo.id);
+    if (c) return c;
+    c = await A.ins('reyes_cartas', { grupo_id: grupoId, persona_id: yo.id, anio: ANIO, papel: papelPorDefecto(yo.id), pegatinas: pegatinasPorDefecto(yo.id), saludo: 'Queridos Reyes Magos:', firma: yo.nombre });
+    cartas.push(c);
+    return c;
+  }
+
+  // ---------- deseo ----------
+  let editando = null, previa = null;
+  function abrirDeseo(d) {
+    editando = d || null; previa = null;
+    $('dlgDeseoTitulo').textContent = d ? 'Cambiar deseo' : 'Un deseo nuevo';
+    $('dEnlace').value = d?.enlace || ''; $('dTitulo').value = d?.titulo || ''; $('dNota').value = d?.nota || '';
+    $('dPrecio').value = d?.precio || ''; $('dIlusion').checked = !!d?.muchas_ganas;
+    $('dBorrar').hidden = !d;
+    mostrarPrevia(d ? { imagen: d.imagen, tienda: d.tienda } : null);
+    if (d) previa = { imagen: d.imagen, tienda: d.tienda };
+    $('dPegar').hidden = !(navigator.clipboard && navigator.clipboard.readText);
+    $('dlgDeseo').showModal();
+  }
+  function mostrarPrevia(p, cargando) {
+    if (cargando) { $('dPrevia').hidden = false; $('dPreviaImg').hidden = true; $('dPreviaTxt').innerHTML = '<span class="cargando"></span> Mirando la tienda…'; return; }
+    if (!p || (!p.imagen && !p.tienda)) { $('dPrevia').hidden = true; return; }
+    $('dPrevia').hidden = false;
+    $('dPreviaImg').hidden = !p.imagen; if (p.imagen) $('dPreviaImg').src = p.imagen;
+    $('dPreviaTxt').textContent = p.tienda ? 'De ' + p.tienda + (p.imagen ? '' : '. No hemos podido sacar la foto, pero el enlace se guarda.') : '';
+  }
+  let ultimoEnlace = '';
+  async function leerTienda() {
+    const v = $('dEnlace').value.trim();
+    const m = v.match(/https?:\/\/\S+/i);
+    if (!m) return;
+    const url = m[0];
+    if (url === ultimoEnlace) return;
+    ultimoEnlace = url; $('dEnlace').value = url;
+    mostrarPrevia(null, true);
+    try {
+      const r = await A.fn('reyes-enlace', { enlace: url });
+      if ($('dEnlace').value.trim() !== url) return;
+      previa = r;
+      if (r.titulo && !$('dTitulo').value.trim()) $('dTitulo').value = r.titulo;
+      if (r.precio && !$('dPrecio').value.trim()) $('dPrecio').value = r.precio;
+      mostrarPrevia(r);
+    } catch (e) { previa = null; mostrarPrevia(null); }
+  }
+  $('dEnlace').addEventListener('input', () => { clearTimeout(leerTienda.t); leerTienda.t = setTimeout(leerTienda, 500); });
+  $('dEnlace').addEventListener('change', leerTienda);
+  $('dPegar').onclick = async () => { try { $('dEnlace').value = (await navigator.clipboard.readText()).trim(); leerTienda(); } catch (e) { $('dEnlace').focus(); toast('Mantén el dedo en la casilla y pulsa «Pegar».'); } };
+  $('formDeseo').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const titulo = $('dTitulo').value.trim(); if (!titulo) { $('dTitulo').focus(); return; }
+    const enl = ($('dEnlace').value.trim().match(/https?:\/\/\S+/i) || [])[0] || null;
+    const fila = {
+      titulo, enlace: enl, nota: $('dNota').value.trim() || null, precio: $('dPrecio').value.trim() || null, muchas_ganas: $('dIlusion').checked,
+      imagen: enl && previa && previa.imagen && /^https:/.test(previa.imagen) ? previa.imagen : (enl ? null : null),
+      tienda: enl && previa ? previa.tienda || null : null,
+    };
+    $('dGuardar').disabled = true;
+    try {
+      if (editando) { Object.assign(editando, await A.upd('reyes_deseos', 'id=eq.' + editando.id, fila)); }
+      else {
+        const c = await asegurarCarta();
+        fila.carta_id = c.id; fila.orden = deseosDe(c).length;
+        deseos.push(await A.ins('reyes_deseos', fila));
+      }
+      $('dlgDeseo').close(); pintarCarta(); toast(editando ? 'Cambiado.' : '¡Apuntado en tu carta!');
+    } catch (er) { toast('No se ha podido guardar. Prueba otra vez.'); }
+    finally { $('dGuardar').disabled = false; ultimoEnlace = ''; }
+  });
+  $('dBorrar').onclick = async () => {
+    if (!editando || !confirm('¿Quitar «' + editando.titulo + '» de tu carta?')) return;
+    try { await A.del('reyes_deseos', 'id=eq.' + editando.id); deseos = deseos.filter((d) => d.id !== editando.id); $('dlgDeseo').close(); pintarCarta(); toast('Quitado de tu carta.'); }
+    catch (er) { toast('No se ha podido quitar.'); }
+  };
+  $('btnAnadir').onclick = () => abrirDeseo(null);
+
+  // ---------- decorar ----------
+  function empezarDecorar() {
+    const pid = yo.id, c = cartaDe(pid) || {};
+    borrador = { papel: papelDe(pid), pegatinas: JSON.parse(JSON.stringify(pegatinasDe(pid))), saludo: saludoDe(pid), firma: firmaDe(pid), mensaje: c.mensaje || '' };
+    decorando = true;
+    $('papeles').innerHTML = PAPELES.map(([id, n]) => `<button type="button" class="papel papel--${id}" data-papel="${id}" aria-pressed="${id === borrador.papel}"><span>${n}</span></button>`).join('');
+    $('pegas').innerHTML = PEGATINAS.lista.map((t) => `<button type="button" data-t="${t}" aria-label="${PEGATINAS.datos[t].nombre}">${PEGATINAS.html(t)}</button>`).join('');
+    $('eSaludo').value = borrador.saludo; $('eFirma').value = borrador.firma; $('eMensaje').value = borrador.mensaje;
+    pintarCarta();
+    $('dlgDecorar').showModal();
+  }
+  $('papeles').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; borrador.papel = b.dataset.papel; [...$('papeles').children].forEach((x) => x.setAttribute('aria-pressed', x === b)); pintarCarta(); };
+  $('pegas').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (borrador.pegatinas.length >= 12) { toast('Como mucho 12 pegatinas.'); return; }
+    const izq = borrador.pegatinas.length % 2 === 0;
+    borrador.pegatinas.push({ t: b.dataset.t, x: izq ? 0.04 + Math.random() * 0.08 : 0.88 + Math.random() * 0.08, y: 0.04 + Math.random() * 0.9, r: Math.round(Math.random() * 30 - 15) });
+    pintarCarta(); toast('Pegatina puesta. Arrástrala donde quieras.');
+  };
+  ['eSaludo', 'eFirma', 'eMensaje'].forEach((id) => $(id).addEventListener('input', () => {
+    borrador.saludo = $('eSaludo').value; borrador.firma = $('eFirma').value; borrador.mensaje = $('eMensaje').value; pintarCartaMensaje();
+  }));
+  const pintarCartaMensaje = () => pintarCarta();
+  $('eVer').onclick = () => $('dlgDecorar').close();
+  $('btnDecorar').onclick = empezarDecorar;
+  $('btnListo').onclick = () => terminarDecorar(false);
+  async function terminarDecorar(silencioso) {
+    if (!decorando) return;
+    const b = borrador; decorando = false;
+    try {
+      const c = await asegurarCarta();
+      const fila = { papel: b.papel, pegatinas: b.pegatinas, saludo: b.saludo.trim() || 'Queridos Reyes Magos:', firma: b.firma.trim() || yo.nombre, mensaje: b.mensaje.trim() || null, actualizado: new Date().toISOString() };
+      Object.assign(c, await A.upd('reyes_cartas', 'id=eq.' + c.id, fila));
+      if (!silencioso) toast('¡Qué bonita ha quedado!');
+    } catch (e) { toast('No se ha podido guardar la decoración.'); }
+    borrador = null;
+    if (abierta) pintarCarta();
+  }
+  // Arrastrar pegatinas
+  let arr = null;
+  $('carta').addEventListener('pointerdown', (e) => {
+    if (!decorando || e.target.closest('.quitar')) return;
+    const p = e.target.closest('.pegatina'); if (!p) return;
+    e.preventDefault(); p.setPointerCapture(e.pointerId);
+    arr = { el: p, i: +p.dataset.i, rect: $('carta').getBoundingClientRect() };
+  });
+  $('carta').addEventListener('pointermove', (e) => {
+    if (!arr) return;
+    const x = Math.min(0.98, Math.max(0.02, (e.clientX - arr.rect.left) / arr.rect.width));
+    const y = Math.min(0.99, Math.max(0.01, (e.clientY - arr.rect.top) / arr.rect.height));
+    const pg = borrador.pegatinas[arr.i]; pg.x = x; pg.y = y;
+    arr.el.style.left = (x * 100) + '%'; arr.el.style.top = (y * 100) + '%';
+  });
+  const soltar = () => { arr = null; };
+  $('carta').addEventListener('pointerup', soltar); $('carta').addEventListener('pointercancel', soltar);
+
+  // ---------- perfil ----------
+  $('btnPerfil').onclick = async () => {
+    $('pNombre').value = yo.nombre; $('pPin').value = ''; $('pAdmin').hidden = !yo.es_admin;
+    $('pAnios').innerHTML = '<span class="cargando"></span>';
+    $('dlgPerfil').showModal();
+    try {
+      const prev = await A.sel('reyes_cartas', `select=id,anio,grupo_id&persona_id=eq.${yo.id}&anio=lt.${ANIO}&order=anio.desc`);
+      const mias = cartaDe(yo.id);
+      const ant = prev.find((c) => c.grupo_id === grupoId);
+      let h = prev.length ? `<p style="margin:0 0 10px">Tienes cartas de ${[...new Set(prev.map((c) => c.anio))].join(', ')}.</p>` : '<p style="margin:0;color:var(--suave)">Este es tu primer año. El año que viene podrás traer aquí tus deseos de este.</p>';
+      if (ant) h += `<button class="btn btn--claro btn--ancho" id="pCopiar" type="button">Traer mis deseos de ${ant.anio} a esta carta</button>`;
+      $('pAnios').innerHTML = h;
+      if (ant) $('pCopiar').onclick = async () => {
+        try {
+          const viejos = await A.sel('reyes_deseos', 'select=titulo,enlace,imagen,tienda,precio,nota,muchas_ganas,orden&carta_id=eq.' + ant.id);
+          const c = await asegurarCarta(); const ya = deseosDe(c).length;
+          const titulos = new Set(deseosDe(c).map((d) => d.titulo));
+          const nuevos = viejos.filter((v) => !titulos.has(v.titulo)).map((v, k) => ({ ...v, carta_id: c.id, orden: ya + k }));
+          if (nuevos.length) { const r = await A.rest('reyes_deseos', { method: 'POST', body: JSON.stringify(nuevos), headers: { Prefer: 'return=representation' } }); deseos.push(...r); }
+          $('dlgPerfil').close(); toast(nuevos.length ? `Traídos ${nuevos.length} deseos. Quita los que ya no quieras.` : 'Ya los tenías todos.');
+          abrirCarta(yo.id, true);
+        } catch (e) { toast('No se han podido traer.'); }
+      };
+      void mias;
+    } catch (e) { $('pAnios').textContent = ''; }
+  };
+  $('pGuardarNombre').onclick = async () => {
+    const n = $('pNombre').value.trim(); if (!n) return;
+    try { await A.upd('reyes_personas', 'id=eq.' + yo.id, { nombre: n }); yo.nombre = n; const m = miembros.find((x) => x.id === yo.id); if (m) m.nombre = n; toast('Nombre guardado.'); pintarPared(); }
+    catch (e) { toast('No se ha podido guardar.'); }
+  };
+  $('pGuardarPin').onclick = async () => {
+    const p = $('pPin').value.trim(); if (!/^\d{4}$/.test(p)) { toast('Tienen que ser 4 cifras.'); return; }
+    try {
+      await A.fn('reyes-admin', { accion: 'mi_pin', pin: p });
+      const enl = JSON.parse(localStorage.getItem('reyes-enlace') || 'null');
+      if (enl) await A.entrarConEnlace(enl.slug, enl.token, p);
+      $('pPin').value = ''; toast('Número cambiado. Apúntalo bien.');
+    } catch (e) { toast('No se ha podido cambiar.'); }
+  };
+  $('pSalir').onclick = async () => { if (!confirm('Para volver a entrar necesitarás tu enlace y tu número. ¿Salir?')) return; await A.salir(); location.reload(); };
+
+  document.querySelectorAll('dialog').forEach((d) => {
+    d.addEventListener('click', (e) => { if (e.target.closest('[data-cerrar]') || e.target === d) d.close(); });
+  });
+
+  arrancar();
+})();

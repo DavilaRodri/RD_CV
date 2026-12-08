@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gestionar la familia · Cartas a los Reyes</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/reyes.css?v=1">
+</head>
+<body>
+  <div class="pn-pagina">
+    <header><h1 id="titulo">Gestionar la familia</h1><a class="btn btn--claro" href="../">Volver a la pared</a></header>
+    <div id="panel"></div>
+  </div>
+  <p class="toast" id="toast" role="status"></p>
+  <script src="../js/api.js?v=1"></script>
+  <script src="../js/panel.js?v=1"></script>
+  <script>
+  (async function () {
+    const A = ReyesAPI.crear('reyes-sesion');
+    let tt; const toast = (t) => { const e = document.getElementById('toast'); e.textContent = t; e.classList.add('ver'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('ver'), 3000); };
+    const panel = document.getElementById('panel');
+    if (!A.sesion) { location.href = '../'; return; }
+    try {
+      const [yo] = await A.sel('reyes_personas', 'select=id,es_admin,familia_id&user_id=eq.' + A.jwt().sub);
+      if (!yo || !yo.es_admin) { panel.innerHTML = '<section class="pn-bloque"><p>Solo pueden entrar aquí las personas que gestionan la familia.</p></section>'; return; }
+      const [f] = await A.sel('reyes_familias', 'select=nombre&id=eq.' + yo.familia_id);
+      if (f) document.getElementById('titulo').textContent = f.nombre;
+      await ReyesPanel(A, panel, { familiaId: yo.familia_id, toast }).cargar();
+    } catch (e) { panel.innerHTML = '<section class="pn-bloque"><p>No se ha podido cargar: ' + ReyesAPI.esc(e.message) + '</p></section>'; }
+  })();
+  </script>
+</body>
+</html>

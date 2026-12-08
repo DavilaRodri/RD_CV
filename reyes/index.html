@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cartas a los Reyes</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#e8dccb">
+  <meta name="description" content="Las cartas a los Reyes de la familia, colgadas en la misma pared.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M14 74 L10 30 L32 50 L50 20 L68 50 L90 30 L86 74 Z' fill='%23d9a441' stroke='%23b07d22' stroke-width='4' stroke-linejoin='round'/%3E%3Crect x='13' y='72' width='74' height='14' rx='3' fill='%23b07d22'/%3E%3Ccircle cx='50' cy='52' r='7' fill='%23b8322a'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/reyes.css?v=1">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-atras" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+    <symbol id="i-pincel" viewBox="0 0 24 24"><path d="M4 20c2 0 4-1 4-3a2 2 0 0 0-4 0M8 17l11-11a2 2 0 0 0-3-3L5 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+    <symbol id="i-lapiz" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+    <symbol id="i-tienda" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+    <symbol id="i-regalo" viewBox="0 0 24 24"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C10 3 6 4 7 6.5 8 8 12 7 12 7zM12 7c2-4 6-3 5-.5C16 8 12 7 12 7z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/></symbol>
+    <symbol id="i-persona" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-corazon" viewBox="0 0 24 24"><path d="M12 21C5 16 3 12.5 3 9.5 3 7 5 5 7.5 5c1.8 0 3.3 1 4.5 2.6C13.2 6 14.7 5 16.5 5 19 5 21 7 21 9.5c0 3-2 6.5-9 11.5z" fill="currentColor"/></symbol>
+    <symbol id="i-papelera" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+    <symbol id="i-subir" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+  </svg>
+
+  <!-- Entrada con enlace + PIN -->
+  <main class="entrada" id="entrada" hidden>
+    <div class="sobre" id="sobre">
+      <div class="sello-cera" aria-hidden="true">R</div>
+      <h1>Cartas a los Reyes</h1>
+      <div id="conEnlace">
+        <p>Escribe tu número secreto de 4 cifras.</p>
+        <div class="pin" id="pinCajas" aria-live="polite"><span></span><span></span><span></span><span></span></div>
+        <div class="teclado" id="teclado"></div>
+        <p class="error" id="pinError" role="alert"></p>
+      </div>
+      <div id="sinEnlace" hidden>
+        <p>Para entrar necesitas tu enlace personal. Pídeselo a quien te invitó y ábrelo desde el móvil.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- La pared -->
+  <div id="app" hidden>
+    <header class="cabecera">
+      <h1 id="titulo">Cartas a los Reyes<small id="cuentaAtras" class="cuenta-atras"></small></h1>
+      <button class="ibtn" id="btnPerfil" aria-label="Mi perfil"><svg><use href="#i-persona"/></svg></button>
+    </header>
+    <nav class="grupos" id="grupos" aria-label="Familias"></nav>
+    <p class="aviso-grupo" id="avisoGrupo"></p>
+    <main class="pared" id="pared" aria-live="polite"></main>
+  </div>
+
+  <!-- Una carta abierta -->
+  <div id="vistaCarta" hidden>
+    <div class="vista-carta">
+      <div class="barra-carta">
+        <button class="btn btn--claro" id="volver"><svg><use href="#i-atras"/></svg>La pared</button>
+        <span class="sp"></span>
+      </div>
+      <article class="carta papel" id="carta"></article>
+    </div>
+    <div class="flotante" id="flotanteMia" hidden>
+      <button class="btn" id="btnAnadir"><svg><use href="#i-mas"/></svg>Añadir deseo</button>
+      <button class="btn btn--oro" id="btnDecorar"><svg><use href="#i-pincel"/></svg>Decorar</button>
+    </div>
+    <div class="flotante" id="flotanteDecorando" hidden>
+      <button class="btn btn--verde" id="btnListo">Listo, guardar</button>
+    </div>
+  </div>
+
+  <!-- Deseo -->
+  <dialog id="dlgDeseo">
+    <form class="dlg" id="formDeseo" method="dialog">
+      <div class="dlg__cab"><h2 id="dlgDeseoTitulo">Un deseo nuevo</h2><button class="ibtn" type="button" data-cerrar aria-label="Cerrar"><svg><use href="#i-x"/></svg></button></div>
+      <div class="dlg__cuerpo">
+        <label class="campo"><span>Enlace de la tienda (si lo tienes)</span>
+          <div class="fila-enlace"><input id="dEnlace" type="url" inputmode="url" placeholder="Pega aquí el enlace" autocomplete="off"><button class="btn btn--verde" type="button" id="dPegar">Pegar</button></div>
+          <small>Amazon, El Corte Inglés, Zara… Si no tienes enlace, escribe solo lo que quieres.</small>
+        </label>
+        <div class="previa" id="dPrevia" hidden><img id="dPreviaImg" alt=""><p id="dPreviaTxt"></p></div>
+        <label class="campo"><span>¿Qué te gustaría?</span><textarea id="dTitulo" required maxlength="300" rows="2" placeholder="Por ejemplo: un jersey de lana azul"></textarea></label>
+        <label class="campo"><span>Detalles (talla, color, número…)</span><input id="dNota" maxlength="200" placeholder="Talla L, en azul marino"></label>
+        <label class="campo"><span>Precio aproximado</span><input id="dPrecio" maxlength="30" placeholder="25 €"></label>
+        <label class="check"><input type="checkbox" id="dIlusion"> Me hace mucha ilusión</label>
+      </div>
+      <div class="dlg__pie">
+        <button class="btn btn--claro" type="button" id="dBorrar" hidden><svg><use href="#i-papelera"/></svg>Quitar</button>
+        <button class="btn" type="submit" id="dGuardar">Guardar deseo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Decorar -->
+  <dialog id="dlgDecorar">
+    <div class="dlg">
+      <div class="dlg__cab"><h2>Decorar mi carta</h2><button class="ibtn" type="button" data-cerrar aria-label="Cerrar"><svg><use href="#i-x"/></svg></button></div>
+      <div class="dlg__cuerpo">
+        <p class="subt">El papel</p>
+        <div class="papeles" id="papeles"></div>
+        <p class="subt">Pegatinas (toca para ponerla, luego arrástrala)</p>
+        <div class="pegas" id="pegas"></div>
+        <p class="subt" style="margin-top:18px">Lo que escribes</p>
+        <label class="campo"><span>Saludo</span><input id="eSaludo" maxlength="80"></label>
+        <label class="campo"><span>Unas palabras (opcional)</span><textarea id="eMensaje" maxlength="600" rows="3" placeholder="Este año me he portado muy bien…"></textarea></label>
+        <label class="campo"><span>Firma</span><input id="eFirma" maxlength="60"></label>
+      </div>
+      <div class="dlg__pie"><button class="btn btn--verde" type="button" id="eVer">Ver cómo queda</button></div>
+    </div>
+  </dialog>
+
+  <!-- Perfil -->
+  <dialog id="dlgPerfil">
+    <div class="dlg">
+      <div class="dlg__cab"><h2>Mi perfil</h2><button class="ibtn" type="button" data-cerrar aria-label="Cerrar"><svg><use href="#i-x"/></svg></button></div>
+      <div class="dlg__cuerpo">
+        <label class="campo"><span>Mi nombre</span><input id="pNombre" maxlength="40"></label>
+        <button class="btn btn--claro btn--ancho" id="pGuardarNombre" type="button">Guardar nombre</button>
+        <p class="subt" style="margin-top:22px">Cambiar mi número secreto</p>
+        <label class="campo"><span>Nuevo número (4 cifras)</span><input id="pPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off"></label>
+        <button class="btn btn--claro btn--ancho" id="pGuardarPin" type="button">Cambiar número</button>
+        <p class="subt" style="margin-top:22px">Años anteriores</p>
+        <div id="pAnios"></div>
+        <div id="pAdmin" hidden style="margin-top:22px">
+          <a class="btn btn--verde btn--ancho" href="familia/">Gestionar la familia</a>
+        </div>
+      </div>
+      <div class="dlg__pie"><button class="btn btn--plano" type="button" id="pSalir">Salir de este móvil</button></div>
+    </div>
+  </dialog>
+
+  <p class="toast" id="toast" role="status"></p>
+
+  <script src="js/pegatinas.js?v=1"></script>
+  <script src="js/api.js?v=1"></script>
+  <script src="js/app.js?v=1"></script>
+</body>
+</html>

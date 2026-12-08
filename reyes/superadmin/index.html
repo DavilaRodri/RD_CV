@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Superadmin · Cartas a los Reyes</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/reyes.css?v=1">
+  <style>.qrbox img { width: 200px; height: 200px; margin: 8px auto; background: #fff; } .sobre form { text-align: left; } code { word-break: break-all; }</style>
+</head>
+<body>
+  <main class="entrada" id="login" hidden>
+    <div class="sobre">
+      <div class="sello-cera" aria-hidden="true">S</div>
+      <h1>Superadmin</h1>
+      <form id="loginForm">
+        <label class="campo"><span>Email</span><input id="u" type="email" autocomplete="username" required></label>
+        <label class="campo"><span>Contraseña</span><input id="p" type="password" autocomplete="current-password" required></label>
+        <button class="btn btn--ancho" id="entrar">Entrar</button>
+        <p class="error" id="loginError" role="alert"></p>
+      </form>
+    </div>
+  </main>
+  <main class="entrada" id="mfa" hidden>
+    <div class="sobre">
+      <h1 id="mfaTitle">Código de verificación</h1>
+      <form id="mfaForm">
+        <div id="mfaAlta" hidden><p>Escanea este código con tu app de autenticación.</p><div class="qrbox" id="mfaQr"></div><details><summary>No puedo escanearlo</summary><code id="mfaSecret"></code></details></div>
+        <p id="mfaPide" hidden>Escribe el código de 6 cifras de tu app de autenticación.</p>
+        <label class="campo"><span>Código</span><input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+        <button class="btn btn--ancho" id="mfaOk">Verificar</button>
+        <p class="error" id="mfaError" role="alert"></p>
+      </form>
+    </div>
+  </main>
+  <div class="pn-pagina" id="app" hidden>
+    <header><h1 id="titulo">Todas las familias</h1><button class="btn btn--claro" id="atras" hidden>Todas las familias</button><button class="btn btn--plano" id="salir">Salir</button></header>
+    <div id="familias">
+      <section class="pn-bloque">
+        <h2>Familias</h2>
+        <p class="pn-ayuda">Cada familia es independiente: no ve nada de las demás. Entra en una para gestionar sus personas y grupos. Por privacidad, desde aquí no se leen las cartas.</p>
+        <ul class="pn-familias" id="lista"></ul>
+      </section>
+      <section class="pn-bloque">
+        <h2>Familia nueva</h2>
+        <form class="pn-fila" id="nueva"><input name="n" maxlength="60" placeholder="Nombre (p. ej. Familia García)" required><button class="btn btn--verde">Crear familia</button></form>
+      </section>
+    </div>
+    <div id="panel" hidden></div>
+  </div>
+  <p class="toast" id="toast" role="status"></p>
+  <script src="../js/api.js?v=1"></script>
+  <script src="../js/panel.js?v=1"></script>
+  <script>
+  (function () {
+    // Misma sesión que el superadmin de bodas (mismo usuario y verificación en dos pasos).
+    const A = ReyesAPI.crear('bodas-superadmin');
+    const $ = (id) => document.getElementById(id), esc = ReyesAPI.esc;
+    let tt; const toast = (t) => { const e = $('toast'); e.textContent = t; e.classList.add('ver'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('ver'), 3000); };
+    const ver = (id) => ['login', 'mfa', 'app'].forEach((x) => { $(x).hidden = x !== id; });
+
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); $('entrar').disabled = true; $('loginError').textContent = '';
+      try { A.guardar(await A.auth('token?grant_type=password', { email: $('u').value.trim().toLowerCase(), password: $('p').value })); $('p').value = ''; abrir(); }
+      catch (er) { $('loginError').textContent = er.status === 400 ? 'Email o contraseña incorrectos.' : 'No se ha podido entrar.'; }
+      finally { $('entrar').disabled = false; }
+    });
+    $('salir').onclick = async () => { await A.salir(); ver('login'); };
+
+    let factor = null;
+    async function segundoPaso() {
+      ver('mfa'); $('mfaError').textContent = ''; $('mfaCode').value = '';
+      const user = await A.auth('user', null, 'GET', true);
+      const fs = (user.factors || []).filter((f) => f.factor_type === 'totp');
+      const ok = fs.find((f) => f.status === 'verified');
+      if (ok) { factor = ok.id; $('mfaTitle').textContent = 'Código de verificación'; $('mfaAlta').hidden = true; $('mfaPide').hidden = false; }
+      else {
+        for (const f of fs) await A.auth('factors/' + f.id, null, 'DELETE', true).catch(() => {});
+        const alta = await A.auth('factors', { factor_type: 'totp', friendly_name: 'Bodas ' + new Date().toISOString().slice(0, 16), issuer: 'Bodas' }, 'POST', true);
+        factor = alta.id; $('mfaTitle').textContent = 'Activa la verificación'; $('mfaAlta').hidden = false; $('mfaPide').hidden = true;
+        const qr = alta.totp.qr_code || ''; const svg = qr.indexOf('<svg') >= 0 ? qr.slice(qr.indexOf('<svg')) : '';
+        $('mfaQr').innerHTML = ''; const img = new Image(); img.alt = 'Código QR'; img.src = svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) : qr; $('mfaQr').appendChild(img);
+        $('mfaSecret').textContent = alta.totp.secret;
+      }
+      $('mfaCode').focus();
+    }
+    $('mfaForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); const code = $('mfaCode').value.replace(/\D/g, '');
+      if (code.length !== 6) { $('mfaError').textContent = 'Son 6 cifras.'; return; }
+      $('mfaOk').disabled = true;
+      try { const ch = await A.auth('factors/' + factor + '/challenge', {}, 'POST', true); A.guardar(await A.auth('factors/' + factor + '/verify', { challenge_id: ch.id, code }, 'POST', true)); abrir(); }
+      catch (er) { $('mfaError').textContent = 'Código incorrecto o caducado.'; }
+      finally { $('mfaOk').disabled = false; }
+    });
+
+    async function abrir() {
+      if (!A.sesion) return ver('login');
+      try {
+        if (A.jwt().aal !== 'aal2') return segundoPaso();
+        if (!(await A.rpc('es_superadmin'))) { await A.salir(); ver('login'); $('loginError').textContent = 'Esta cuenta no es de superadmin.'; return; }
+        ver('app'); familias();
+      } catch (er) { ver('login'); $('loginError').textContent = er.message; }
+    }
+    async function familias() {
+      $('familias').hidden = false; $('panel').hidden = true; $('atras').hidden = true; $('titulo').textContent = 'Todas las familias';
+      const fs = await A.rpc('reyes_superadmin_familias');
+      $('lista').innerHTML = fs.length ? fs.map((f) => `<li><div class="pn-nombre"><b>${esc(f.nombre)}</b><span>${f.personas} personas · ${f.grupos} grupos · ${f.deseos} deseos · ${f.activa ? 'activa' : 'desactivada'} · desde ${new Date(f.creado).toLocaleDateString('es-ES')}</span></div>
+        <div class="pn-acc"><button class="btn btn--verde" data-entrar="${f.id}">Gestionar</button><button class="btn btn--claro" data-renombrar="${f.id}">Renombrar</button><button class="btn btn--claro" data-activa="${f.id}" data-v="${f.activa}">${f.activa ? 'Desactivar' : 'Activar'}</button></div></li>`).join('') : '<li>Todavía no hay familias.</li>';
+      $('lista').onclick = async (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        const f = fs.find((x) => x.id === (b.dataset.entrar || b.dataset.renombrar || b.dataset.activa));
+        if (b.dataset.entrar) {
+          $('familias').hidden = true; $('panel').hidden = false; $('atras').hidden = false; $('titulo').textContent = f.nombre;
+          ReyesPanel(A, $('panel'), { familiaId: f.id, superadmin: true, toast }).cargar().catch((er) => toast(er.message));
+        }
+        if (b.dataset.renombrar) { const n = prompt('Nombre de la familia:', f.nombre); if (n && n.trim()) { await A.upd('reyes_familias', 'id=eq.' + f.id, { nombre: n.trim() }); familias(); } }
+        if (b.dataset.activa) { await A.upd('reyes_familias', 'id=eq.' + f.id, { activa: b.dataset.v !== 'true' }); familias(); }
+      };
+    }
+    $('atras').onclick = familias;
+    $('nueva').addEventListener('submit', async (e) => {
+      e.preventDefault(); const n = e.target.n.value.trim(); if (!n) return;
+      try { await A.fn('reyes-admin', { accion: 'crear_familia', nombre: n }); e.target.reset(); toast('Familia creada. Entra en ella y añade a la primera persona marcando «Puede gestionar la familia».'); familias(); }
+      catch (er) { toast(er.message); }
+    });
+    abrir();
+  })();
+  </script>
+</body>
+</html>
