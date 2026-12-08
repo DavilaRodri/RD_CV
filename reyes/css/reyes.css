@@ -242,6 +242,8 @@ dialog[open] { animation: sube .25s ease; }
 .previa { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; background: #f6efe1; border-radius: 12px; padding: 10px; margin: -4px 0 16px; }
 .previa img { width: 84px; height: 84px; object-fit: contain; background: #fff; border-radius: 8px; padding: 4px; }
 .previa p { margin: 0; font-size: .95rem; color: var(--suave); }
+.previa img[hidden] { display: none; }
+.previa:has(img[hidden]) { grid-template-columns: 1fr; }
 .check { display: flex; align-items: center; gap: 12px; min-height: 54px; cursor: pointer; font-weight: 600; margin-bottom: 10px; }
 .check input { width: 28px; height: 28px; accent-color: var(--rojo); flex: none; }
 .cargando { display: inline-block; width: 22px; height: 22px; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; animation: gira .8s linear infinite; vertical-align: middle; }
@@ -389,3 +391,6 @@ dialog[open] { animation: sube .25s ease; }
   .carta.papel--aereo { padding: 34px 18px 30px; }
   .flotante .btn { padding: 0 .8em; font-size: 1rem; }
 }
+dialog.aviso { width: min(440px, calc(100% - 24px)); }
+.aviso__texto { font-size: 1.1rem; margin: 10px 0 6px; }
+.aviso__campo { width: 100%; font-size: 1.1rem; padding: 12px 14px; border: 2px solid #e3d6bf; border-radius: 12px; background: #fff; margin-top: 8px; }
