@@ -4,7 +4,7 @@ window.ReyesPanel = function (A, raiz, opciones) {
   const esc = ReyesAPI.esc;
   const g = opciones.grupoId;
   const superadmin = !!opciones.superadmin;
-  const toast = opciones.toast || ((t) => alert(t));
+  const toast = opciones.toast || ((t) => Aviso.mostrar(t));
   let grupo = null, yo = null, personas = [], miembros = [], tutores = [], accesos = {}, conocidos = [];
 
   async function cargar() {
@@ -102,22 +102,22 @@ window.ReyesPanel = function (A, raiz, opciones) {
           toast('Invitación copiada. Pégala en WhatsApp.');
         }
         if (b.dataset.renovarInv !== undefined) {
-          if (!confirm('La invitación anterior dejará de valer. ¿Seguro?')) return;
+          if (!(await Aviso.confirmar('La invitación anterior dejará de valer. ¿Seguro?'))) return;
           const r = await A.fn('reyes-admin', { accion: 'nueva_invitacion', grupo_id: g }); grupo.invitacion = r.invitacion; toast('Invitación nueva lista.');
         }
         if (b.dataset.renombrarFamilia !== undefined) {
-          const n = prompt('Nombre de la familia:', grupo.nombre);
+          const n = await Aviso.escribir('Nombre de la familia:', grupo.nombre);
           if (n && n.trim()) { await A.upd('grupos', 'id=eq.' + g, { nombre: n.trim() }); cargar(); }
         }
         if (b.dataset.enlace) { const p = P(b.dataset.enlace), a = accesos[p.id]; await copiar(mensajeEnlace(p.nombre, a.slug, a.token, a.pin)); toast('Copiado. Pégalo en WhatsApp.'); }
         if (b.dataset.pin) {
           const p = P(b.dataset.pin);
-          if (!confirm(`¿Dar un número nuevo a ${p.nombre}?`)) return;
+          if (!(await Aviso.confirmar(`¿Dar un número nuevo a ${p.nombre}?`))) return;
           const r = await A.fn('reyes-admin', { accion: 'nuevo_pin', persona_id: p.id }); toast('Nuevo número de ' + p.nombre + ': ' + r.pin); cargar();
         }
         if (b.dataset.cuenta) {
           const p = P(b.dataset.cuenta);
-          if (!confirm(`¿Dar a ${p.nombre} su propio enlace? Podrá escribir su carta desde su móvil y ya no verá lo que le vais a regalar.`)) return;
+          if (!(await Aviso.confirmar(`¿Dar a ${p.nombre} su propio enlace? Podrá escribir su carta desde su móvil y ya no verá lo que le vais a regalar.`))) return;
           const r = await A.fn('reyes-admin', { accion: 'dar_cuenta', persona_id: p.id });
           await copiar(mensajeEnlace(p.nombre, r.slug, r.token, r.pin)); toast('Enlace de ' + p.nombre + ' copiado.'); cargar();
         }
@@ -125,12 +125,12 @@ window.ReyesPanel = function (A, raiz, opciones) {
           await A.upd('miembros', `grupo_id=eq.${g}&persona_id=eq.${b.dataset.admin}`, { es_admin: b.dataset.v !== 'true' }); toast('Hecho.'); cargar();
         }
         if (b.dataset.renombrar) {
-          const p = P(b.dataset.renombrar); const n = prompt('Nombre:', p.nombre);
+          const p = P(b.dataset.renombrar); const n = await Aviso.escribir('Nombre:', p.nombre);
           if (n && n.trim()) { await A.upd('personas', 'id=eq.' + p.id, { nombre: n.trim() }); cargar(); }
         }
         if (b.dataset.sacar) {
           const p = P(b.dataset.sacar);
-          if (!confirm(`¿Sacar a ${p.nombre} de «${grupo.nombre}»? Se borra su carta de esta familia.`)) return;
+          if (!(await Aviso.confirmar(`¿Sacar a ${p.nombre} de «${grupo.nombre}»?`, { si: 'Sacar', peligro: true }))) return;
           await A.del('miembros', `grupo_id=eq.${g}&persona_id=eq.${p.id}`);
           await A.del('cartas', `grupo_id=eq.${g}&persona_id=eq.${p.id}`).catch(() => {});
           toast(p.nombre + ' ya no está en esta familia.'); cargar();
@@ -139,7 +139,7 @@ window.ReyesPanel = function (A, raiz, opciones) {
           await A.rest('miembros', { method: 'POST', body: JSON.stringify({ grupo_id: g, persona_id: b.dataset.anadir }) }); toast('Añadido.'); cargar();
         }
         if (b.dataset.borrarFamilia !== undefined) {
-          const n = prompt(`Para borrar escribe el nombre exacto: ${grupo.nombre}`);
+          const n = await Aviso.escribir(`Para borrar escribe el nombre exacto: ${grupo.nombre}`, '', { si: 'Borrar', peligro: true });
           if (n !== grupo.nombre) return;
           await A.del('grupos', 'id=eq.' + g); toast('Familia borrada.');
           if (opciones.onBorrada) opciones.onBorrada();
@@ -150,6 +150,6 @@ window.ReyesPanel = function (A, raiz, opciones) {
   function mensajeEnlace(n, slug, token, pin) {
     return `Hola ${n}. Este año las cartas a los Reyes van en la misma pared, como en casa de la abuela.\n\nTu carta: ${ReyesAPI.enlaceDe(slug, token)}\nTu número secreto: ${pin}\n\nAbre el enlace, escribe el número y pide lo que quieras.`;
   }
-  async function copiar(t) { try { await navigator.clipboard.writeText(t); } catch (e) { prompt('Copia este texto:', t); } }
+  async function copiar(t) { try { await navigator.clipboard.writeText(t); } catch (e) { await Aviso.escribir('Copia este texto:', t, { no: null, si: 'Hecho' }); } }
   return { cargar };
 };

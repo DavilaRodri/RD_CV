@@ -156,7 +156,7 @@
     const enl = JSON.parse(localStorage.getItem('reyes-enlace') || 'null'); if (!enl) return;
     const url = ReyesAPI.enlaceDe(enl.slug, enl.token);
     $('gEnlace').textContent = url;
-    $('gCopiar').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Copiado. Guárdalo bien.'); } catch (e) { prompt('Copia tu enlace:', url); } };
+    $('gCopiar').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Copiado. Guárdalo bien.'); } catch (e) { Aviso.escribir('Copia tu enlace:', url, { no: null, si: 'Hecho' }); } };
     $('dlgGuarda').showModal();
   }
 
@@ -365,7 +365,11 @@
     if (!p || (!p.imagen && !p.tienda)) { $('dPrevia').hidden = true; return; }
     $('dPrevia').hidden = false;
     $('dPreviaImg').hidden = !p.imagen; if (p.imagen) $('dPreviaImg').src = p.imagen;
-    $('dPreviaTxt').textContent = p.tienda ? 'De ' + p.tienda + (p.imagen ? '' : '. No hemos podido sacar la foto, pero el enlace se guarda.') : '';
+    let txt = p.tienda ? 'De ' + p.tienda + '.' : '';
+    if (p.bloqueada) txt += ' Esta tienda no deja leer su ficha: revisa el nombre y pon el precio tú. El enlace se guarda igual.';
+    else if (!p.imagen) txt += ' No hemos podido sacar la foto, pero el enlace se guarda.';
+    else if (!p.precio) txt += ' El precio no aparece: ponlo tú si lo sabes.';
+    $('dPreviaTxt').textContent = txt.trim();
   }
   let ultimoEnlace = '';
   async function leerTienda() {
@@ -419,7 +423,7 @@
     finally { $('dGuardar').disabled = false; ultimoEnlace = ''; }
   });
   $('dBorrar').onclick = async () => {
-    if (!editando || !confirm('¿Quitar «' + editando.titulo + '» de tu carta?')) return;
+    if (!editando || !(await Aviso.confirmar('¿Quitar «' + editando.titulo + '» de tu carta?', { si: 'Quitar', peligro: true }))) return;
     try { await A.del('deseos', 'id=eq.' + editando.id); deseos = deseos.filter((d) => d.id !== editando.id); $('dlgDeseo').close(); pintarCarta(); toast('Quitado de tu carta.'); }
     catch (er) { toast('No se ha podido quitar.'); }
   };
@@ -529,14 +533,14 @@
   $('pFamilias').onclick = async (e) => {
     const b = e.target.closest('[data-salir-familia]'); if (!b) return;
     const g = grupos.find((x) => x.id === b.dataset.salirFamilia);
-    if (!confirm(`¿Salirte de «${g.nombre}»? Dejarás de ver sus cartas y ellos la tuya.`)) return;
+    if (!(await Aviso.confirmar(`¿Salirte de «${g.nombre}»? Dejarás de ver sus cartas y ellos la tuya.`, { si: 'Salirme', peligro: true }))) return;
     try { await A.del('miembros', `grupo_id=eq.${g.id}&persona_id=eq.${yo.id}`); location.reload(); } catch (er) { toast('No se ha podido.'); }
   };
   $('pEnlace').onclick = async () => {
     try {
       const r = await A.fn('reyes-admin', { accion: 'mi_enlace' });
       const url = ReyesAPI.enlaceDe(r.slug, r.token);
-      try { await navigator.clipboard.writeText(url); toast('Enlace copiado. Tu número es ' + r.pin + '.'); } catch (e) { prompt('Tu enlace (tu número es ' + r.pin + '):', url); }
+      try { await navigator.clipboard.writeText(url); toast('Enlace copiado. Tu número es ' + r.pin + '.'); } catch (e) { Aviso.escribir('Tu enlace (tu número es ' + r.pin + '):', url, { no: null, si: 'Hecho' }); }
     } catch (e) { toast('No se ha podido.'); }
   };
   $('pNuevaFamilia').onclick = () => { $('dlgPerfil').close(); $('fNombre').value = ''; $('dlgFamilia').showModal(); };
@@ -545,7 +549,7 @@
     try { const g = await A.fn('reyes-admin', { accion: 'crear_familia', nombre: n }); $('dlgFamilia').close(); location.href = 'familia/?g=' + g.id + '&nueva=1'; }
     catch (er) { toast(er.message); }
   });
-  $('pSalir').onclick = async () => { if (!confirm('Para volver a entrar necesitarás tu enlace y tu número. ¿Salir?')) return; await A.salir(); location.reload(); };
+  $('pSalir').onclick = async () => { if (!(await Aviso.confirmar('Para volver a entrar necesitarás tu enlace y tu número. ¿Salir?', { si: 'Salir' }))) return; await A.salir(); location.reload(); };
 
   document.querySelectorAll('dialog').forEach((d) => {
     d.addEventListener('click', (e) => { if (e.target.closest('[data-cerrar]') || e.target === d) d.close(); });
