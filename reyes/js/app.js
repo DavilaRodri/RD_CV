@@ -380,6 +380,9 @@
     if (!m) return;
     const url = m[0];
     if (url === ultimoEnlace) return;
+    // Al compartir desde la app de la tienda suele venir el nombre junto al enlace: lo aprovechamos
+    const resto = v.replace(m[0], ' ').replace(/(mira|echa un vistazo a)\s+(este|esta)[^:]*:?/ig, '').replace(/\s+/g, ' ').replace(/^[\s:·\-–|]+|[\s:·\-–|]+$/g, '').trim();
+    if (resto.length > 3 && !$('dTitulo').value.trim()) { $('dTitulo').value = resto === resto.toUpperCase() ? resto.charAt(0) + resto.slice(1).toLowerCase() : resto; auto.titulo = $('dTitulo').value; }
     ultimoEnlace = url; $('dEnlace').value = url;
     mostrarPrevia(null, true);
     try {
