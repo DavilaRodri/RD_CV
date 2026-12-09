@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/reyes.css?v=12">
+  <link rel="stylesheet" href="css/reyes.css?v=13">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -93,11 +93,11 @@
       <div class="dlg__cab"><h2 id="dlgDeseoTitulo">Un deseo nuevo</h2><button class="ibtn" type="button" data-cerrar aria-label="Cerrar"><svg><use href="#i-x"/></svg></button></div>
       <div class="dlg__cuerpo">
         <label class="campo"><span>Enlace de la tienda (si lo tienes)</span>
-          <div class="fila-enlace"><input id="dEnlace" type="url" inputmode="url" placeholder="Pega aquí el enlace" autocomplete="off"><button class="btn btn--verde" type="button" id="dPegar">Pegar</button></div>
+          <div class="fila-enlace"><input id="dEnlace" type="url" inputmode="url" placeholder="Pega aquí el enlace" autocomplete="off"></div>
           <small>Amazon, El Corte Inglés, Zara… Si no tienes enlace, escribe solo lo que quieres.</small>
         </label>
         <div class="previa" id="dPrevia" hidden><img id="dPreviaImg" alt=""><p id="dPreviaTxt"></p></div>
-        <div class="foto-propia"><button class="btn btn--claro" type="button" id="dFotoBtn"><svg><use href="#i-foto"/></svg><span id="dFotoTxt">Poner una foto</span></button><small>Si la tienda no da foto, haz una captura del producto y súbela, o usa el <a href="boton/" target="_blank">botón «A mi carta»</a>.</small><input id="dFoto" type="file" accept="image/*" hidden></div>
+        <div class="foto-propia"><button class="btn btn--claro" type="button" id="dFotoBtn"><svg><use href="#i-foto"/></svg><span id="dFotoTxt">Poner una foto</span></button><small>Si la tienda no da foto, haz una captura del producto y súbela aquí.</small><input id="dFoto" type="file" accept="image/*" hidden></div>
         <label class="campo"><span>¿Qué te gustaría?</span><textarea id="dTitulo" required maxlength="300" rows="2" placeholder="Por ejemplo: un jersey de lana azul"></textarea></label>
         <label class="campo"><span>Detalles (talla, color, número…)</span><input id="dNota" maxlength="200" placeholder="Talla L, en azul marino"></label>
         <label class="campo"><span>Precio aproximado</span><input id="dPrecio" maxlength="30" placeholder="25 €"></label>
@@ -178,6 +178,6 @@
   <script src="js/pegatinas.js?v=1"></script>
   <script src="js/dialogo.js?v=1"></script>
   <script src="js/api.js?v=3"></script>
-  <script src="js/app.js?v=16"></script>
+  <script src="js/app.js?v=17"></script>
 </body>
 </html>
