@@ -378,7 +378,7 @@
   let editando = null, previa = null, auto = {}, fotoPropia = null;
   function abrirDeseo(d) {
     editando = d || null; previa = null; fotoPropia = null; ultimoEnlace = d?.enlace || '';
-    $('dFotoTxt').textContent = d?.imagen ? 'Cambiar la foto' : 'Poner una foto';
+    $('dFotoTxt').textContent = d?.imagen ? 'Cambiar la foto' : 'Poner una foto'; $('dFotoBtn').classList.remove('llamar');
     // Lo que había al abrir: si cambia el enlace, se puede sustituir por lo de la tienda nueva
     auto = d ? { titulo: d.titulo || '', precio: d.precio || '' } : {};
     $('dlgDeseoTitulo').textContent = d ? 'Cambiar deseo' : 'Un deseo nuevo';
@@ -434,6 +434,9 @@
       if (!r.titulo && auto.titulo && cambiable('dTitulo', 'titulo')) { $('dTitulo').value = ''; auto.titulo = ''; }
       if (cambiable('dPrecio', 'precio')) { $('dPrecio').value = r.precio || ''; auto.precio = r.precio || ''; }
       mostrarPrevia(r);
+      // Tienda que no deja leer su ficha: el botón de foto se resalta y el nombre queda listo para escribir
+      $('dFotoBtn').classList.toggle('llamar', !!r.bloqueada && !r.imagen);
+      if (r.bloqueada && !$('dTitulo').value.trim()) $('dTitulo').focus();
     } catch (e) { previa = null; mostrarPrevia(null); }
   }
   $('dEnlace').addEventListener('input', () => { clearTimeout(leerTienda.t); leerTienda.t = setTimeout(leerTienda, 500); });
@@ -457,7 +460,7 @@
       fotoPropia = ReyesAPI.API + '/storage/v1/object/public/fotos/' + ruta;
       previa = { ...(previa || {}), imagen: fotoPropia, bloqueada: false };
       mostrarPrevia(previa); $('dPreviaTxt').textContent = 'Tu foto' + (previa.tienda ? ' · de ' + previa.tienda : '') + '.';
-      $('dFotoTxt').textContent = 'Cambiar la foto';
+      $('dFotoTxt').textContent = 'Cambiar la foto'; $('dFotoBtn').classList.remove('llamar');
     } catch (e) { $('dFotoTxt').textContent = txt; toast('No se ha podido subir la foto. Prueba con otra.'); }
     $('dFotoBtn').disabled = false;
   });

@@ -399,3 +399,7 @@ dialog.aviso { width: min(440px, calc(100% - 24px)); }
 .foto-propia { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -4px 0 16px; }
 .foto-propia small { flex: 1 1 200px; color: var(--suave); font-size: .85rem; }
 .foto-propia .btn { border: 1.5px solid #e3d6bf; }
+
+.foto-propia .btn.llamar { background: #2f6b4f; color: #fff; border-color: #2f6b4f; animation: llamar 1.6s cubic-bezier(.32,.72,0,1) 3; }
+@keyframes llamar { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .foto-propia .btn.llamar { animation: none; } }
