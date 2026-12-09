@@ -66,6 +66,9 @@
   function leerEnlace() {
     const m = location.hash.match(/e=([a-z0-9]+)\.([a-z0-9]+)/i);
     const inv = location.hash.match(/i=([a-z0-9]{10,40})/i);
+    // Botón «A mi carta»: llega la ficha leída en el navegador de la persona
+    const an = location.hash.match(/^#a=(.+)$/);
+    if (an) { try { sessionStorage.setItem('reyes-anadir', decodeURIComponent(an[1])); } catch (e) {} history.replaceState(null, '', location.pathname); }
     if (m) {
       // Un enlace de otra persona en este móvil: se cierra la sesión anterior.
       try { const ant = JSON.parse(localStorage.getItem('reyes-enlace') || 'null'); if (ant && ant.slug !== m[1]) A.guardar(null); } catch (e) {}
@@ -188,6 +191,7 @@
       await cargarGrupo();
       const m = location.hash.match(/^#c=([0-9a-f-]{36})$/);
       if (m && miembros.some((x) => x.id === m[1])) abrirCarta(m[1], false); else mostrarPared();
+      abrirAnadido();
       if (sessionStorage.getItem('reyes-guarda-enlace')) { sessionStorage.removeItem('reyes-guarda-enlace'); mostrarGuardaEnlace(); }
     } catch (e) {
       if (e.status === 401 || e.status === 400) { A.guardar(null); return mostrarEntrada(); }
@@ -342,6 +346,35 @@
   }
 
   // ---------- deseo ----------
+  function abrirAnadido() {
+    let d; try { d = JSON.parse(sessionStorage.getItem('reyes-anadir') || 'null'); } catch (e) {}
+    sessionStorage.removeItem('reyes-anadir');
+    if (!d || !/^https?:\/\//i.test(d.u || '')) return;
+    abrirCarta(yo.id, true);
+    abrirDeseo();
+    let url = d.u;
+    try { const u = new URL(url); [...u.searchParams.keys()].filter((k) => /^(utm_|gclid|gbraid|wbraid|fbclid|_gl$|_ga|mc_|srsltid|ref_?$|tag$|linkCode|ascsubtag)/i.test(k)).forEach((k) => u.searchParams.delete(k)); url = u.href.replace(/\?$/, ''); } catch (e) {}
+    let t = String(d.t || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (t && t === t.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{3}/.test(t)) t = t.charAt(0) + t.slice(1).toLowerCase();
+    let pr = String(d.p || '').trim();
+    if (/^\d+([.,]\d+)?$/.test(pr)) pr = (+pr.replace(',', '.')).toFixed(2).replace('.', ',') + ' €';
+    const img = /^https:\/\//i.test(d.i || '') ? d.i : null;
+    let tienda = null; try { tienda = new URL(url).hostname.replace(/^www\.|^m\./, '').split('.').slice(-2, -1)[0]; tienda = tienda.charAt(0).toUpperCase() + tienda.slice(1); } catch (e) {}
+    $('dEnlace').value = url; ultimoEnlace = url;
+    if (t) { $('dTitulo').value = t; auto.titulo = t; }
+    if (pr) { $('dPrecio').value = pr.slice(0, 30); auto.precio = $('dPrecio').value; }
+    previa = { imagen: img, tienda, titulo: t, precio: pr };
+    mostrarPrevia(previa);
+    $('dPreviaTxt').textContent = (tienda ? 'De ' + tienda + '. ' : '') + 'Revisa que esté bien y pulsa «Guardar deseo».';
+    // Si la tienda sí deja leerla, completamos con lo que dé (nombre oficial, foto mejor)
+    A.fn('reyes-enlace', { enlace: url }).then((r) => {
+      if ($('dEnlace').value.trim() !== url || r.bloqueada) return;
+      if (r.tienda) previa.tienda = r.tienda;
+      if (!previa.imagen && r.imagen) { previa.imagen = r.imagen; mostrarPrevia(previa); $('dPreviaTxt').textContent = 'De ' + previa.tienda + '. Revisa que esté bien y pulsa «Guardar deseo».'; }
+      if (!$('dPrecio').value.trim() && r.precio) { $('dPrecio').value = r.precio; auto.precio = r.precio; }
+    }).catch(() => {});
+  }
+
   let editando = null, previa = null, auto = {}, fotoPropia = null;
   function abrirDeseo(d) {
     editando = d || null; previa = null; fotoPropia = null; ultimoEnlace = d?.enlace || '';
