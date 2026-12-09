@@ -27,7 +27,13 @@
 
   // ---------- utilidades ----------
   let tt;
-  function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('ver'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('ver'), 2600); }
+  // El aviso va en la capa superior (popover) para que se vea también encima de una ventana abierta
+  function toast(t) {
+    const e = $('toast'); e.textContent = t; clearTimeout(tt);
+    if (e.showPopover) { try { if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); } catch (er) {} }
+    requestAnimationFrame(() => e.classList.add('ver'));
+    tt = setTimeout(() => { e.classList.remove('ver'); tt = setTimeout(() => { try { e.hidePopover && e.hidePopover(); } catch (er) {} }, 250); }, 3200);
+  }
   function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
   const puedoEscribir = (pid) => pid === yo.id || tutelados.has(pid);
   const nombreDe = (pid) => (miembros.find((m) => m.id === pid) || {}).nombre || '';
@@ -446,7 +452,13 @@
   }
   $('dEnlace').addEventListener('input', () => { clearTimeout(leerTienda.t); leerTienda.t = setTimeout(leerTienda, 500); });
   $('dEnlace').addEventListener('change', leerTienda);
-  $('dPegar').onclick = async () => { try { $('dEnlace').value = (await navigator.clipboard.readText()).trim(); leerTienda(); } catch (e) { $('dEnlace').focus(); toast('Mantén el dedo en la casilla y pulsa «Pegar».'); } };
+  $('dPegar').onclick = async () => {
+    let t;
+    try { t = (await navigator.clipboard.readText() || '').trim(); }
+    catch (e) { $('dEnlace').focus(); toast('Mantén el dedo en la casilla y pulsa «Pegar».'); return; }
+    if (!/https?:\/\/\S+/i.test(t)) { toast('No tienes ningún enlace copiado. En la tienda pulsa «Compartir» y «Copiar».'); return; }
+    $('dEnlace').value = t; ultimoEnlace = ''; leerTienda();
+  };
   // Foto propia: se reduce en el móvil y se sube a la carpeta de la persona
   $('dFotoBtn').onclick = () => $('dFoto').click();
   $('dFoto').addEventListener('change', async () => {
