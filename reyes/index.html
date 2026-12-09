@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/reyes.css?v=9">
+  <link rel="stylesheet" href="css/reyes.css?v=10">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -82,6 +82,7 @@
       <button class="btn btn--oro" id="btnDecorar"><svg><use href="#i-pincel"/></svg>Decorar</button>
     </div>
     <div class="flotante" id="flotanteDecorando" hidden>
+      <button class="btn btn--oro" id="btnSeguir"><svg><use href="#i-pincel"/></svg>Seguir decorando</button>
       <button class="btn btn--verde" id="btnListo">Listo, guardar</button>
     </div>
   </div>
@@ -111,20 +112,20 @@
   </dialog>
 
   <!-- Decorar -->
-  <dialog id="dlgDecorar">
+  <dialog id="dlgDecorar" class="panel-decorar">
     <div class="dlg">
-      <div class="dlg__cab"><h2>Decorar mi carta</h2><button class="ibtn" type="button" data-cerrar aria-label="Cerrar"><svg><use href="#i-x"/></svg></button></div>
+      <div class="dlg__cab"><h2>Decorar mi carta</h2><button class="ibtn" type="button" data-cerrar aria-label="Ocultar el panel"><svg><use href="#i-x"/></svg></button></div>
       <div class="dlg__cuerpo">
         <p class="subt">El papel</p>
         <div class="papeles" id="papeles"></div>
-        <p class="subt">Pegatinas (toca para ponerla, luego arrástrala)</p>
+        <p class="subt">Pegatinas <small>(toca para ponerla y arrástrala en la carta)</small></p>
         <div class="pegas" id="pegas"></div>
         <p class="subt" style="margin-top:18px">Lo que escribes</p>
         <label class="campo"><span>Saludo</span><input id="eSaludo" maxlength="80"></label>
         <label class="campo"><span>Unas palabras (opcional)</span><textarea id="eMensaje" maxlength="600" rows="3" placeholder="Este año me he portado muy bien…"></textarea></label>
         <label class="campo"><span>Firma</span><input id="eFirma" maxlength="60"></label>
       </div>
-      <div class="dlg__pie"><button class="btn btn--verde" type="button" id="eVer">Ver cómo queda</button></div>
+      <div class="dlg__pie"><button class="btn btn--verde" type="button" id="eVer">Guardar</button></div>
     </div>
   </dialog>
 
@@ -177,6 +178,6 @@
   <script src="js/pegatinas.js?v=1"></script>
   <script src="js/dialogo.js?v=1"></script>
   <script src="js/api.js?v=3"></script>
-  <script src="js/app.js?v=12"></script>
+  <script src="js/app.js?v=13"></script>
 </body>
 </html>

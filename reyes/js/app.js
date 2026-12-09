@@ -507,8 +507,12 @@
     $('pegas').innerHTML = PEGATINAS.lista.map((t) => `<button type="button" data-t="${t}" aria-label="${PEGATINAS.datos[t].nombre}">${PEGATINAS.html(t)}</button>`).join('');
     $('eSaludo').value = borrador.saludo; $('eFirma').value = borrador.firma; $('eMensaje').value = borrador.mensaje;
     pintarCarta();
-    $('dlgDecorar').showModal();
+    abrirPanel();
   }
+  // El panel no tapa la carta: cada cambio se ve al momento detrás (abajo en el móvil, a la derecha en el ordenador)
+  function abrirPanel() { document.body.classList.add('panel-abierto'); if (!$('dlgDecorar').open) $('dlgDecorar').show(); }
+  $('dlgDecorar').addEventListener('close', () => document.body.classList.remove('panel-abierto'));
+  $('btnSeguir').onclick = () => { if (decorando) abrirPanel(); };
   $('papeles').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; borrador.papel = b.dataset.papel; [...$('papeles').children].forEach((x) => x.setAttribute('aria-pressed', x === b)); pintarCarta(); };
   $('pegas').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -521,12 +525,13 @@
     borrador.saludo = $('eSaludo').value; borrador.firma = $('eFirma').value; borrador.mensaje = $('eMensaje').value; pintarCartaMensaje();
   }));
   const pintarCartaMensaje = () => pintarCarta();
-  $('eVer').onclick = () => $('dlgDecorar').close();
+  $('eVer').onclick = () => { terminarDecorar(false); $('dlgDecorar').close(); };
   $('btnDecorar').onclick = empezarDecorar;
   $('btnListo').onclick = () => terminarDecorar(false);
   async function terminarDecorar(silencioso) {
     if (!decorando) return;
     const b = borrador; decorando = false;
+    if ($('dlgDecorar').open) $('dlgDecorar').close();
     try {
       const c = await asegurarCarta();
       const fila = { papel: b.papel, pegatinas: b.pegatinas, saludo: b.saludo.trim() || 'Queridos Reyes Magos:', firma: b.firma.trim() || nombreDe(abierta), mensaje: b.mensaje.trim() || null, actualizado: new Date().toISOString() };

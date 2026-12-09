@@ -399,3 +399,31 @@ dialog.aviso { width: min(440px, calc(100% - 24px)); }
 .foto-propia { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -4px 0 16px; }
 .foto-propia small { flex: 1 1 200px; color: var(--suave); font-size: .85rem; }
 .foto-propia .btn { border: 1.5px solid #e3d6bf; }
+
+/* Panel de decorar: no tapa la carta */
+dialog.panel-decorar[open] { position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none; max-height: 52dvh; border-radius: 22px 22px 0 0; box-shadow: 0 -12px 40px rgba(40, 28, 16, .22); z-index: 40; animation: panel-sube .3s cubic-bezier(.32,.72,0,1); }
+dialog.panel-decorar .dlg { max-height: 52dvh; }
+dialog.panel-decorar .dlg__cab { padding: 12px 16px 2px; }
+dialog.panel-decorar .dlg__cab h2 { font-size: 1.5rem; }
+dialog.panel-decorar .dlg__cuerpo { padding: 4px 16px 4px; }
+dialog.panel-decorar .subt { margin: 8px 0 6px; }
+dialog.panel-decorar .subt small { font-weight: 400; color: var(--suave); }
+dialog.panel-decorar .papeles, dialog.panel-decorar .pegas { display: flex; overflow-x: auto; gap: 8px; padding-bottom: 6px; margin-bottom: 6px; scroll-snap-type: x proximity; }
+dialog.panel-decorar .papeles button { flex: 0 0 86px; height: 86px; scroll-snap-align: start; }
+dialog.panel-decorar .pegas button { flex: 0 0 64px; height: 64px; }
+dialog.panel-decorar .dlg__pie { padding: 8px 16px 14px; }
+body.panel-abierto { padding-bottom: 54dvh; }
+body.panel-abierto #flotanteDecorando { display: none; }
+@keyframes panel-sube { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (min-width: 900px) {
+  dialog.panel-decorar[open] { inset: 0 0 0 auto; width: 400px; max-height: 100dvh; height: 100dvh; border-radius: 0; box-shadow: -12px 0 40px rgba(40, 28, 16, .18); animation-name: panel-lado; }
+  dialog.panel-decorar .dlg { max-height: 100dvh; height: 100%; }
+  dialog.panel-decorar .dlg__cuerpo { flex: 1; }
+  dialog.panel-decorar .papeles { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; }
+  dialog.panel-decorar .papeles button { height: 80px; }
+  dialog.panel-decorar .pegas { display: grid; grid-template-columns: repeat(5, 1fr); overflow: visible; }
+  dialog.panel-decorar .pegas button { height: 58px; }
+  body.panel-abierto { padding-bottom: 0; padding-right: 400px; }
+  @keyframes panel-lado { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) { dialog.panel-decorar[open] { animation: none; } }
