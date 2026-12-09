@@ -377,7 +377,7 @@
 
   let editando = null, previa = null, auto = {}, fotoPropia = null;
   function abrirDeseo(d) {
-    editando = d || null; previa = null; fotoPropia = null; ultimoEnlace = d?.enlace || '';
+    editando = d || null; previa = null; fotoPropia = null; $('dFotoUrl').value = ''; ultimoEnlace = d?.enlace || '';
     $('dFotoTxt').textContent = d?.imagen ? 'Cambiar la foto' : 'Poner una foto';
     // Lo que había al abrir: si cambia el enlace, se puede sustituir por lo de la tienda nueva
     auto = d ? { titulo: d.titulo || '', precio: d.precio || '' } : {};
@@ -413,6 +413,7 @@
     const m = v.match(/https?:\/\/\S+/i);
     if (!m) return;
     let url = m[0];
+    if (esFoto(url) && !/amazon\.|amzn\./i.test(url)) { $('dEnlace').value = ultimoEnlace; ponerFotoUrl(url); return; }
     // Quitamos el rastreo de anuncios (gclid, utm…) para que el enlace quede limpio
     try { const u = new URL(url); [...u.searchParams.keys()].filter((k) => /^(utm_|gclid|gbraid|wbraid|fbclid|_gl$|_ga|mc_|srsltid|ref_?$|tag$|linkCode|ascsubtag)/i.test(k)).forEach((k) => u.searchParams.delete(k)); url = u.href.replace(/\?$/, ''); } catch (e) {}
     if (url === ultimoEnlace) return;
@@ -439,6 +440,24 @@
   $('dEnlace').addEventListener('input', () => { clearTimeout(leerTienda.t); leerTienda.t = setTimeout(leerTienda, 500); });
   $('dEnlace').addEventListener('change', leerTienda);
   $('dPegar').onclick = async () => { try { $('dEnlace').value = (await navigator.clipboard.readText()).trim(); leerTienda(); } catch (e) { $('dEnlace').focus(); toast('Mantén el dedo en la casilla y pulsa «Pegar».'); } };
+  // Foto por dirección (clic derecho en la foto de la tienda → «Copiar dirección de imagen»)
+  const esFoto = (u) => /\.(jpe?g|png|webp|avif)(\?|$)/i.test(u) || /static\.zara\.net|media-amazon|\/images?\//i.test(u) && !/\.html?(\?|$)/i.test(u);
+  function ponerFotoUrl(u) {
+    const m = String(u || '').match(/https:\/\/\S+/i); if (!m) return;
+    const url = m[0];
+    const im = new Image();
+    im.referrerPolicy = 'no-referrer';
+    im.onload = () => {
+      fotoPropia = url;
+      previa = { ...(previa || {}), imagen: url, bloqueada: false };
+      mostrarPrevia(previa); $('dPreviaTxt').textContent = 'Foto puesta' + (previa.tienda ? ' · de ' + previa.tienda : '') + '.';
+      $('dFotoUrl').value = ''; $('dFotoTxt').textContent = 'Cambiar la foto';
+    };
+    im.onerror = () => toast('Esa dirección no es una foto. Haz clic derecho en la foto y elige «Copiar dirección de imagen».');
+    im.src = url;
+  }
+  $('dFotoUrl').addEventListener('input', () => { clearTimeout(ponerFotoUrl.t); ponerFotoUrl.t = setTimeout(() => ponerFotoUrl($('dFotoUrl').value.trim()), 300); });
+
   // Foto propia: se reduce en el móvil y se sube a la carpeta de la persona
   $('dFotoBtn').onclick = () => $('dFoto').click();
   $('dFoto').addEventListener('change', async () => {

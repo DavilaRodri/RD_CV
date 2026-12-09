@@ -399,3 +399,5 @@ dialog.aviso { width: min(440px, calc(100% - 24px)); }
 .foto-propia { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -4px 0 16px; }
 .foto-propia small { flex: 1 1 200px; color: var(--suave); font-size: .85rem; }
 .foto-propia .btn { border: 1.5px solid #e3d6bf; }
+
+#dFotoUrl { flex: 1 1 100%; font-size: .95rem; }
