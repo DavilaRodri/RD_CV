@@ -289,7 +289,7 @@
       const datos = [d.tienda ? `<b>${esc(d.tienda)}</b>` : '', d.precio ? esc(d.precio) : ''].filter(Boolean).join(' · ');
       let acciones = '';
       if (d.enlace) acciones += `<a class="btn btn--claro" href="${esc(d.enlace)}" target="_blank" rel="noopener noreferrer"><svg><use href="#i-tienda"/></svg>Verlo en la tienda</a>`;
-      if (mia) acciones += `<button class="btn btn--claro" data-editar="${d.id}"><svg><use href="#i-lapiz"/></svg>Cambiar</button>` + (i > 0 ? `<button class="btn btn--claro" data-subir="${d.id}" aria-label="Subir en la lista"><svg><use href="#i-subir"/></svg></button>` : '');
+      if (mia) acciones += `<button class="btn btn--claro" data-editar="${d.id}"><svg><use href="#i-lapiz"/></svg>Cambiar</button>` + (i > 0 ? `<button class="btn btn--claro" data-subir="${d.id}" aria-label="Subir en la lista"><svg><use href="#i-subir"/></svg></button>` : '') + `<button class="btn btn--claro btn--quitar" data-quitar-deseo="${d.id}" aria-label="Quitar de la carta" title="Quitar de la carta"><svg><use href="#i-papelera"/></svg></button>`;
       if (!dueno && !r) acciones += `<button class="btn btn--verde" data-regalo="${d.id}"><svg><use href="#i-regalo"/></svg>Lo regalo yo</button>`;
       else if (!dueno && mioR) acciones += `<button class="btn btn--plano" data-deshacer="${d.id}">Ya no lo regalo</button>`;
       const marca = r ? `<span class="marca">${mioR ? 'Lo regalas tú' : r.persona_id ? 'Lo regala ' + esc(nombreDe(r.persona_id) || 'alguien') : 'Ya lo regala alguien'}</span>` : '';
@@ -313,6 +313,14 @@
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.editar) return abrirDeseo(deseos.find((d) => d.id === b.dataset.editar));
     if (b.dataset.subir) return subir(b.dataset.subir);
+    if (b.dataset.quitarDeseo) {
+      const d = deseos.find((x) => x.id === b.dataset.quitarDeseo); if (!d) return;
+      return Aviso.confirmar('¿Quitar «' + d.titulo + '» de la carta?', { si: 'Quitar', peligro: true }).then(async (ok) => {
+        if (!ok) return;
+        try { await A.del('deseos', 'id=eq.' + d.id); deseos = deseos.filter((x) => x.id !== d.id); pintarCarta(); toast('Quitado de la carta.'); }
+        catch (er) { toast('No se ha podido quitar.'); }
+      });
+    }
     if (b.dataset.quitar !== undefined) { borrador.pegatinas.splice(+b.dataset.quitar, 1); return pintarCarta(); }
     if (b.dataset.regalo) {
       b.disabled = true;
@@ -404,7 +412,7 @@
     let txt = p.tienda ? 'De ' + p.tienda + '.' : '';
     if (p.bloqueada) txt += ' Esta tienda no deja leer su ficha. Escribe qué es y el precio, y pon una foto con el botón de abajo. El enlace se guarda igual.';
     else if (!p.imagen) txt += ' No hemos podido sacar la foto, pero el enlace se guarda.';
-    else if (!p.precio) txt += ' El precio no aparece: ponlo tú si lo sabes.';
+    else if (!p.precio && !$('dPrecio').value.trim()) txt += ' El precio no aparece: ponlo tú si lo sabes.';
     $('dPreviaTxt').textContent = txt.trim();
   }
   let ultimoEnlace = '';

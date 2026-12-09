@@ -427,3 +427,5 @@ body.panel-abierto #flotanteDecorando { display: none; }
   @keyframes panel-lado { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 }
 @media (prefers-reduced-motion: reduce) { dialog.panel-decorar[open] { animation: none; } }
+
+.btn--quitar { color: var(--rojo); }
