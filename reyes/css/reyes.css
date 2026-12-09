@@ -430,3 +430,7 @@ body.panel-abierto #flotanteDecorando { display: none; }
 @media (prefers-reduced-motion: reduce) { dialog.panel-decorar[open] { animation: none; } }
 
 .btn--quitar { color: var(--rojo); }
+
+/* iPhone con la barra del navegador abajo (Brave, Safari): la página llega hasta debajo de la hora; dejamos ese hueco */
+body { padding-top: env(safe-area-inset-top); }
+.barra-carta { margin-top: calc(-1 * env(safe-area-inset-top)); padding-top: calc(6px + env(safe-area-inset-top)); }

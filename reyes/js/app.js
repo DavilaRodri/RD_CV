@@ -28,6 +28,7 @@
   // ---------- utilidades ----------
   let tt;
   // El aviso va en la capa superior (popover) para que se vea también encima de una ventana abierta
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
   function toast(t) {
     const e = $('toast'); e.textContent = t; clearTimeout(tt);
     if (e.showPopover) { try { if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); } catch (er) {} }
@@ -223,6 +224,9 @@
   function pintarGrupos() {
     const n = $('grupos');
     n.innerHTML = grupos.map((g) => `<button type="button" data-g="${g.id}" aria-pressed="${g.id === grupoId}">${esc(g.nombre)}</button>`).join('') + '<button type="button" class="nueva" data-nueva>+ Nueva familia</button>';
+    // Que la familia elegida se vea en la fila aunque haya muchas
+    const act = n.querySelector('[aria-pressed="true"]');
+    n.scrollLeft = act ? Math.max(0, act.offsetLeft - n.offsetLeft - 16) : 0;
     $('btnGestionar').hidden = !adminDe.has(grupoId);
     $('btnGestionar').href = 'familia/?g=' + (grupoId || '');
     n.onclick = async (e) => {
@@ -407,7 +411,6 @@
     $('dFamiliasCampo').hidden = fams.length < 2;
     mostrarPrevia(d ? { imagen: d.imagen, tienda: d.tienda } : null);
     if (d) previa = { imagen: d.imagen, tienda: d.tienda };
-    $('dPegar').hidden = !(navigator.clipboard && (navigator.clipboard.readText || navigator.clipboard.read));
     $('dlgDeseo').showModal();
   }
   function mostrarPrevia(p, cargando) {
@@ -452,34 +455,6 @@
   }
   $('dEnlace').addEventListener('input', () => { clearTimeout(leerTienda.t); leerTienda.t = setTimeout(leerTienda, 500); });
   $('dEnlace').addEventListener('change', leerTienda);
-  // Al copiar desde «Compartir» el móvil guarda un enlace (text/uri-list), no texto: probamos los dos
-  async function leerPortapapeles() {
-    const cb = navigator.clipboard;
-    if (cb.read) {
-      try {
-        let txt = '';
-        for (const it of await cb.read()) {
-          for (const tipo of ['text/uri-list', 'text/plain', 'text/html']) {
-            if (!it.types.includes(tipo)) continue;
-            let v = await (await it.getType(tipo)).text();
-            if (tipo === 'text/html') v = (v.match(/href="(https?:[^"]+)"/i) || [])[1] || '';
-            if (tipo === 'text/uri-list') v = v.split(/\r?\n/).find((l) => l && !l.startsWith('#')) || '';
-            if (/https?:\/\//i.test(v)) return v.trim();
-            if (!txt) txt = v;
-          }
-        }
-        if (txt.trim()) return txt.trim();
-      } catch (e) { if (!cb.readText || e.name === 'NotAllowedError') throw e; }
-    }
-    return ((await cb.readText()) || '').trim();
-  }
-  $('dPegar').onclick = async () => {
-    let t;
-    try { t = await leerPortapapeles(); }
-    catch (e) { $('dEnlace').focus(); toast('Mantén el dedo en la casilla y pulsa «Pegar».'); return; }
-    if (!/https?:\/\/\S+/i.test(t)) { toast('No tienes ningún enlace copiado. En la tienda pulsa «Compartir» y «Copiar».'); return; }
-    $('dEnlace').value = t; ultimoEnlace = ''; leerTienda();
-  };
   // Foto propia: se reduce en el móvil y se sube a la carpeta de la persona
   $('dFotoBtn').onclick = () => $('dFoto').click();
   $('dFoto').addEventListener('change', async () => {
