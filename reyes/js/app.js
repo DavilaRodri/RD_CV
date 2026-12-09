@@ -66,6 +66,9 @@
   function leerEnlace() {
     const m = location.hash.match(/e=([a-z0-9]+)\.([a-z0-9]+)/i);
     const inv = location.hash.match(/i=([a-z0-9]{10,40})/i);
+    // Botón «A mi carta»: llega la ficha leída en el navegador de la persona
+    const an = location.hash.match(/^#a=(.+)$/);
+    if (an) { try { sessionStorage.setItem('reyes-anadir', decodeURIComponent(an[1])); } catch (e) {} history.replaceState(null, '', location.pathname); }
     if (m) {
       // Un enlace de otra persona en este móvil: se cierra la sesión anterior.
       try { const ant = JSON.parse(localStorage.getItem('reyes-enlace') || 'null'); if (ant && ant.slug !== m[1]) A.guardar(null); } catch (e) {}
@@ -188,6 +191,7 @@
       await cargarGrupo();
       const m = location.hash.match(/^#c=([0-9a-f-]{36})$/);
       if (m && miembros.some((x) => x.id === m[1])) abrirCarta(m[1], false); else mostrarPared();
+      abrirAnadido();
       if (sessionStorage.getItem('reyes-guarda-enlace')) { sessionStorage.removeItem('reyes-guarda-enlace'); mostrarGuardaEnlace(); }
     } catch (e) {
       if (e.status === 401 || e.status === 400) { A.guardar(null); return mostrarEntrada(); }
@@ -342,9 +346,39 @@
   }
 
   // ---------- deseo ----------
-  let editando = null, previa = null, auto = {};
+  function abrirAnadido() {
+    let d; try { d = JSON.parse(sessionStorage.getItem('reyes-anadir') || 'null'); } catch (e) {}
+    sessionStorage.removeItem('reyes-anadir');
+    if (!d || !/^https?:\/\//i.test(d.u || '')) return;
+    abrirCarta(yo.id, true);
+    abrirDeseo();
+    let url = d.u;
+    try { const u = new URL(url); [...u.searchParams.keys()].filter((k) => /^(utm_|gclid|gbraid|wbraid|fbclid|_gl$|_ga|mc_|srsltid|ref_?$|tag$|linkCode|ascsubtag)/i.test(k)).forEach((k) => u.searchParams.delete(k)); url = u.href.replace(/\?$/, ''); } catch (e) {}
+    let t = String(d.t || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (t && t === t.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{3}/.test(t)) t = t.charAt(0) + t.slice(1).toLowerCase();
+    let pr = String(d.p || '').trim();
+    if (/^\d+([.,]\d+)?$/.test(pr)) pr = (+pr.replace(',', '.')).toFixed(2).replace('.', ',') + ' €';
+    const img = /^https:\/\//i.test(d.i || '') ? d.i : null;
+    let tienda = null; try { tienda = new URL(url).hostname.replace(/^www\.|^m\./, '').split('.').slice(-2, -1)[0]; tienda = tienda.charAt(0).toUpperCase() + tienda.slice(1); } catch (e) {}
+    $('dEnlace').value = url; ultimoEnlace = url;
+    if (t) { $('dTitulo').value = t; auto.titulo = t; }
+    if (pr) { $('dPrecio').value = pr.slice(0, 30); auto.precio = $('dPrecio').value; }
+    previa = { imagen: img, tienda, titulo: t, precio: pr };
+    mostrarPrevia(previa);
+    $('dPreviaTxt').textContent = (tienda ? 'De ' + tienda + '. ' : '') + 'Revisa que esté bien y pulsa «Guardar deseo».';
+    // Si la tienda sí deja leerla, completamos con lo que dé (nombre oficial, foto mejor)
+    A.fn('reyes-enlace', { enlace: url }).then((r) => {
+      if ($('dEnlace').value.trim() !== url || r.bloqueada) return;
+      if (r.tienda) previa.tienda = r.tienda;
+      if (!previa.imagen && r.imagen) { previa.imagen = r.imagen; mostrarPrevia(previa); $('dPreviaTxt').textContent = 'De ' + previa.tienda + '. Revisa que esté bien y pulsa «Guardar deseo».'; }
+      if (!$('dPrecio').value.trim() && r.precio) { $('dPrecio').value = r.precio; auto.precio = r.precio; }
+    }).catch(() => {});
+  }
+
+  let editando = null, previa = null, auto = {}, fotoPropia = null;
   function abrirDeseo(d) {
-    editando = d || null; previa = null; ultimoEnlace = d?.enlace || '';
+    editando = d || null; previa = null; fotoPropia = null; ultimoEnlace = d?.enlace || '';
+    $('dFotoTxt').textContent = d?.imagen ? 'Cambiar la foto' : 'Poner una foto';
     // Lo que había al abrir: si cambia el enlace, se puede sustituir por lo de la tienda nueva
     auto = d ? { titulo: d.titulo || '', precio: d.precio || '' } : {};
     $('dlgDeseoTitulo').textContent = d ? 'Cambiar deseo' : 'Un deseo nuevo';
@@ -368,7 +402,7 @@
     $('dPrevia').hidden = false;
     $('dPreviaImg').hidden = !p.imagen; if (p.imagen) $('dPreviaImg').src = p.imagen;
     let txt = p.tienda ? 'De ' + p.tienda + '.' : '';
-    if (p.bloqueada) txt += ' Esta tienda no deja leer su ficha: revisa el nombre y pon el precio tú. El enlace se guarda igual.';
+    if (p.bloqueada) txt += ' Esta tienda no deja leer su ficha. Escribe qué es y el precio, y pon una foto con el botón de abajo. El enlace se guarda igual.';
     else if (!p.imagen) txt += ' No hemos podido sacar la foto, pero el enlace se guarda.';
     else if (!p.precio) txt += ' El precio no aparece: ponlo tú si lo sabes.';
     $('dPreviaTxt').textContent = txt.trim();
@@ -378,17 +412,26 @@
     const v = $('dEnlace').value.trim();
     const m = v.match(/https?:\/\/\S+/i);
     if (!m) return;
-    const url = m[0];
+    let url = m[0];
+    // Quitamos el rastreo de anuncios (gclid, utm…) para que el enlace quede limpio
+    try { const u = new URL(url); [...u.searchParams.keys()].filter((k) => /^(utm_|gclid|gbraid|wbraid|fbclid|_gl$|_ga|mc_|srsltid|ref_?$|tag$|linkCode|ascsubtag)/i.test(k)).forEach((k) => u.searchParams.delete(k)); url = u.href.replace(/\?$/, ''); } catch (e) {}
     if (url === ultimoEnlace) return;
+    // Al compartir desde la app de la tienda suele venir el nombre junto al enlace: lo aprovechamos
+    const resto = v.replace(m[0], ' ').replace(/(mira|echa un vistazo a)\s+(este|esta)[^:]*:?/ig, '').replace(/\s+/g, ' ').replace(/^[\s:·\-–|]+|[\s:·\-–|]+$/g, '').trim();
+    if (resto.length > 3 && !$('dTitulo').value.trim()) { $('dTitulo').value = resto === resto.toUpperCase() ? resto.charAt(0) + resto.slice(1).toLowerCase() : resto; auto.titulo = $('dTitulo').value; }
     ultimoEnlace = url; $('dEnlace').value = url;
     mostrarPrevia(null, true);
     try {
       const r = await A.fn('reyes-enlace', { enlace: url });
       if ($('dEnlace').value.trim() !== url) return;
+      if (!r.imagen && fotoPropia) r.imagen = fotoPropia;
       previa = r;
       // Rellena solo lo que está vacío o lo que vino de otro enlace (nunca lo que ha escrito la persona)
       const cambiable = (id, k) => { const v = $(id).value.trim(); return !v || v === auto[k]; };
+      if (r.titulo && r.titulo === r.titulo.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{3}/.test(r.titulo)) r.titulo = r.titulo.charAt(0) + r.titulo.slice(1).toLowerCase();
       if (r.titulo && cambiable('dTitulo', 'titulo')) { $('dTitulo').value = r.titulo; auto.titulo = r.titulo; }
+      // Si el enlace nuevo no trae nombre, quitamos el del producto anterior para que no se quede uno equivocado
+      if (!r.titulo && auto.titulo && cambiable('dTitulo', 'titulo')) { $('dTitulo').value = ''; auto.titulo = ''; }
       if (cambiable('dPrecio', 'precio')) { $('dPrecio').value = r.precio || ''; auto.precio = r.precio || ''; }
       mostrarPrevia(r);
     } catch (e) { previa = null; mostrarPrevia(null); }
@@ -396,13 +439,35 @@
   $('dEnlace').addEventListener('input', () => { clearTimeout(leerTienda.t); leerTienda.t = setTimeout(leerTienda, 500); });
   $('dEnlace').addEventListener('change', leerTienda);
   $('dPegar').onclick = async () => { try { $('dEnlace').value = (await navigator.clipboard.readText()).trim(); leerTienda(); } catch (e) { $('dEnlace').focus(); toast('Mantén el dedo en la casilla y pulsa «Pegar».'); } };
+  // Foto propia: se reduce en el móvil y se sube a la carpeta de la persona
+  $('dFotoBtn').onclick = () => $('dFoto').click();
+  $('dFoto').addEventListener('change', async () => {
+    const f = $('dFoto').files[0]; $('dFoto').value = '';
+    if (!f) return;
+    const txt = $('dFotoTxt').textContent; $('dFotoTxt').textContent = 'Subiendo…'; $('dFotoBtn').disabled = true;
+    try {
+      const bmp = await createImageBitmap(f);
+      const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+      const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+      cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+      const blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.85));
+      const ruta = yo.id + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.jpg';
+      const r = await fetch(ReyesAPI.API + '/storage/v1/object/fotos/' + ruta, { method: 'POST', headers: { apikey: ReyesAPI.KEY, Authorization: 'Bearer ' + await A.token(), 'Content-Type': 'image/jpeg' }, body: blob });
+      if (!r.ok) throw new Error('subida ' + r.status);
+      fotoPropia = ReyesAPI.API + '/storage/v1/object/public/fotos/' + ruta;
+      previa = { ...(previa || {}), imagen: fotoPropia, bloqueada: false };
+      mostrarPrevia(previa); $('dPreviaTxt').textContent = 'Tu foto' + (previa.tienda ? ' · de ' + previa.tienda : '') + '.';
+      $('dFotoTxt').textContent = 'Cambiar la foto';
+    } catch (e) { $('dFotoTxt').textContent = txt; toast('No se ha podido subir la foto. Prueba con otra.'); }
+    $('dFotoBtn').disabled = false;
+  });
   $('formDeseo').addEventListener('submit', async (e) => {
     e.preventDefault();
     const titulo = $('dTitulo').value.trim(); if (!titulo) { $('dTitulo').focus(); return; }
     const enl = ($('dEnlace').value.trim().match(/https?:\/\/\S+/i) || [])[0] || null;
     const fila = {
       titulo, enlace: enl, nota: $('dNota').value.trim() || null, precio: $('dPrecio').value.trim() || null, muchas_ganas: $('dIlusion').checked,
-      imagen: enl && previa && previa.imagen && /^https:/.test(previa.imagen) ? previa.imagen : (enl ? null : null),
+      imagen: previa && previa.imagen && /^https:/.test(previa.imagen) && (enl || previa.imagen === fotoPropia || editando) ? previa.imagen : null,
       tienda: enl && previa ? previa.tienda || null : null,
     };
     $('dGuardar').disabled = true;

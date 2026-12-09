@@ -394,3 +394,8 @@ dialog[open] { animation: sube .25s ease; }
 dialog.aviso { width: min(440px, calc(100% - 24px)); }
 .aviso__texto { font-size: 1.1rem; margin: 10px 0 6px; }
 .aviso__campo { width: 100%; font-size: 1.1rem; padding: 12px 14px; border: 2px solid #e3d6bf; border-radius: 12px; background: #fff; margin-top: 8px; }
+
+/* Foto propia del deseo */
+.foto-propia { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -4px 0 16px; }
+.foto-propia small { flex: 1 1 200px; color: var(--suave); font-size: .85rem; }
+.foto-propia .btn { border: 1.5px solid #e3d6bf; }
