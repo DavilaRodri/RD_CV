@@ -369,7 +369,7 @@
     $('dPrevia').hidden = false;
     $('dPreviaImg').hidden = !p.imagen; if (p.imagen) $('dPreviaImg').src = p.imagen;
     let txt = p.tienda ? 'De ' + p.tienda + '.' : '';
-    if (p.bloqueada) txt += ' Esta tienda no deja leer su ficha: revisa el nombre y pon el precio tú. El enlace se guarda igual.';
+    if (p.bloqueada) txt += ' Esta tienda no deja leer su ficha. Escribe qué es y el precio, y pon una foto con el botón de abajo. El enlace se guarda igual.';
     else if (!p.imagen) txt += ' No hemos podido sacar la foto, pero el enlace se guarda.';
     else if (!p.precio) txt += ' El precio no aparece: ponlo tú si lo sabes.';
     $('dPreviaTxt').textContent = txt.trim();
@@ -397,6 +397,8 @@
       const cambiable = (id, k) => { const v = $(id).value.trim(); return !v || v === auto[k]; };
       if (r.titulo && r.titulo === r.titulo.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{3}/.test(r.titulo)) r.titulo = r.titulo.charAt(0) + r.titulo.slice(1).toLowerCase();
       if (r.titulo && cambiable('dTitulo', 'titulo')) { $('dTitulo').value = r.titulo; auto.titulo = r.titulo; }
+      // Si el enlace nuevo no trae nombre, quitamos el del producto anterior para que no se quede uno equivocado
+      if (!r.titulo && auto.titulo && cambiable('dTitulo', 'titulo')) { $('dTitulo').value = ''; auto.titulo = ''; }
       if (cambiable('dPrecio', 'precio')) { $('dPrecio').value = r.precio || ''; auto.precio = r.precio || ''; }
       mostrarPrevia(r);
     } catch (e) { previa = null; mostrarPrevia(null); }
