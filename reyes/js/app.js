@@ -407,7 +407,7 @@
     $('dFamiliasCampo').hidden = fams.length < 2;
     mostrarPrevia(d ? { imagen: d.imagen, tienda: d.tienda } : null);
     if (d) previa = { imagen: d.imagen, tienda: d.tienda };
-    $('dPegar').hidden = !(navigator.clipboard && navigator.clipboard.readText);
+    $('dPegar').hidden = !(navigator.clipboard && (navigator.clipboard.readText || navigator.clipboard.read));
     $('dlgDeseo').showModal();
   }
   function mostrarPrevia(p, cargando) {
@@ -452,9 +452,30 @@
   }
   $('dEnlace').addEventListener('input', () => { clearTimeout(leerTienda.t); leerTienda.t = setTimeout(leerTienda, 500); });
   $('dEnlace').addEventListener('change', leerTienda);
+  // Al copiar desde «Compartir» el móvil guarda un enlace (text/uri-list), no texto: probamos los dos
+  async function leerPortapapeles() {
+    const cb = navigator.clipboard;
+    if (cb.read) {
+      try {
+        let txt = '';
+        for (const it of await cb.read()) {
+          for (const tipo of ['text/uri-list', 'text/plain', 'text/html']) {
+            if (!it.types.includes(tipo)) continue;
+            let v = await (await it.getType(tipo)).text();
+            if (tipo === 'text/html') v = (v.match(/href="(https?:[^"]+)"/i) || [])[1] || '';
+            if (tipo === 'text/uri-list') v = v.split(/\r?\n/).find((l) => l && !l.startsWith('#')) || '';
+            if (/https?:\/\//i.test(v)) return v.trim();
+            if (!txt) txt = v;
+          }
+        }
+        if (txt.trim()) return txt.trim();
+      } catch (e) { if (!cb.readText || e.name === 'NotAllowedError') throw e; }
+    }
+    return ((await cb.readText()) || '').trim();
+  }
   $('dPegar').onclick = async () => {
     let t;
-    try { t = (await navigator.clipboard.readText() || '').trim(); }
+    try { t = await leerPortapapeles(); }
     catch (e) { $('dEnlace').focus(); toast('Mantén el dedo en la casilla y pulsa «Pegar».'); return; }
     if (!/https?:\/\/\S+/i.test(t)) { toast('No tienes ningún enlace copiado. En la tienda pulsa «Compartir» y «Copiar».'); return; }
     $('dEnlace').value = t; ultimoEnlace = ''; leerTienda();
